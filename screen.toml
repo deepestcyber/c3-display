@@ -64,6 +64,10 @@ duration = "20s"
 [[page]]
 path = "deep-cyber-38c3.html"
 
+[[page]]
+path = "cyber-alarm-state.html"
+uses = ["cyberalarm"]
+
 # The owl's reminder: interrupts the rotation every night around midnight.
 [[override]]
 path = "duolingo.html"
