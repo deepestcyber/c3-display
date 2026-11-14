@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearts</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "Hearts with turning spirals in them, meeting at a random spot and merging into one."
+details     = """
+Hearts of different sizes, each beating at its own pace with a spiral turning inside it,
+some one way, some the other. They float a while, then spiral in towards a random spot
+one after the other and merge there into one big heart, which grows with every heart it takes
+in. The big heart beats for a while, then bursts into small hearts again, which fly out
+and start over.
+
+Colours from the theme: the heart in the accent colour, the spiral in the background
+colour.
+"""
+author      = "alma"
+uses        = ["theme"]
+
+[params.count]
+type        = "int"
+default     = 9
+min         = 1
+max         = 40
+description = "Number of hearts."
+
+[params.speed]
+type        = "number"
+default     = 1
+min         = 0
+description = "How fast the spirals turn (1: about one turn in 3 seconds)."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  body { background: var(--bg); overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  'use strict'
+  const P = Deepsplay.params()
+  const cv = document.getElementById('c'), c = cv.getContext('2d')
+  const css = getComputedStyle(document.documentElement)
+  const color = (name, fallback) => css.getPropertyValue(name).trim() || fallback
+  const ACCENT = color('--accent', '#ff3c78'), BG = color('--bg', '#000'), GLOW = color('--glow', ACCENT)
+  let W, H, dpr, hearts = [], last = performance.now()
+
+  // the classic heart curve, about 2 units wide, centred on (0, 0), point down
+  const HEART = new Path2D()
+  for (let i = 0; i <= 200; i++) {
+    const t = i / 200 * Math.PI * 2
+    const x = 16 * Math.sin(t) ** 3
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))
+    i ? HEART.lineTo(x / 17, (y + 2) / 17) : HEART.moveTo(x / 17, (y + 2) / 17)
+  }
+  HEART.closePath()
+
+  // a two-armed spiral from the middle outwards, as a filled band
+  const SPIRAL = new Path2D()
+  for (const arm of [0, Math.PI]) {
+    const pts = [], turns = 3.2, n = 260
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, a = arm + f * turns * Math.PI * 2, r = f * 1.6
+      const w = 0.062 * Math.min(1, f * 6)   // half the gap between the arms: half heart, half spiral
+      pts.push([Math.cos(a) * r, Math.sin(a) * r, Math.cos(a) * w, Math.sin(a) * w])
+    }
+    pts.forEach(([x, y, dx, dy], i) => i ? SPIRAL.lineTo(x + dx, y + dy) : SPIRAL.moveTo(x + dx, y + dy))
+    for (let i = n; i >= 0; i--) { const [x, y, dx, dy] = pts[i]; SPIRAL.lineTo(x - dx, y - dy) }
+    SPIRAL.closePath()
+  }
+
+  // the cycle, in seconds: fly out from where they met, float, spiral in one after the other,
+  // then the big heart alone
+  const OUT = 2.5, FLOAT = 3, IN = 9, TRAVEL = 4, ONE = 6
+  const CYCLE = OUT + FLOAT + IN + ONE
+  const ease = f => f < 0.5 ? 4 * f * f * f : 1 - (-2 * f + 2) ** 3 / 2
+  const easeOut = f => 1 - (1 - f) ** 3
+
+  const big = { size: 0, shown: 0, bump: 0, angle: 0, phase: 0, turn: 1 }
+  let clock = OUT   // start floating, with the hearts already spread out
+
+  function home(h) {
+    // somewhere on the screen, not too close to where they will meet
+    const m = Math.min(W, H)
+    for (let k = 0; k < 30; k++) {
+      const x = h.size + Math.random() * (W - 2 * h.size), y = h.size + Math.random() * (H - 2 * h.size)
+      if (Math.hypot(x - big.x, y - big.y) > m * 0.25) return [x, y]
+    }
+    return [Math.random() * W, Math.random() * H]
+  }
+
+  function makeHearts() {
+    const m = Math.min(W, H)
+    hearts = Array.from({ length: P.count }, (_, i) => {
+      const h = {
+        size: m * (0.06 + Math.random() ** 1.6 * 0.12),
+        sway: Math.random() * Math.PI * 2, swaySpeed: 0.4 + Math.random() * 0.5,
+        tilt: (Math.random() - 0.5) * 0.4,
+        turn: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.6),
+        angle: Math.random() * Math.PI * 2,
+        beat: 0.8 + Math.random() * 0.6, phase: Math.random(),
+        spin: (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.6),   // turns on the way in
+        merged: false,
+      }
+      return h
+    })
+    hearts.sort((a, b) => a.size - b.size)   // small ones behind
+    // the order in which they come in: shuffled, each starting a bit after the one before
+    const order = hearts.map((_, i) => i).sort(() => Math.random() - 0.5)
+    order.forEach((i, k) => { hearts[i].start = (IN - TRAVEL) * (k + Math.random() * 0.6) / Math.max(1, hearts.length) })
+    // the big heart: as much area as all small ones together
+    // the new hearts fly out from where the last big heart was
+    big.ox = big.x ?? W / 2; big.oy = big.y ?? H / 2
+    big.full = Math.min(m * 0.36, Math.sqrt(hearts.reduce((s, h) => s + h.size ** 2, 0)))
+    // where they meet: anywhere the big heart fits, beating and swelling included (the heart
+    // reaches 0.94 to the sides, 0.75 up and 1.12 down, the swell adds up to half)
+    const s = big.full * 1.5
+    big.x = s * 0.94 + Math.random() * Math.max(0, W - 2 * s * 0.94)
+    big.y = s * 0.75 + Math.random() * Math.max(0, H - s * (0.75 + 1.12))
+    for (const h of hearts) [h.hx, h.hy] = home(h)
+  }
+
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 2)
+    W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr
+    makeHearts()
+    big.size = 0
+  }
+
+  // a heartbeat: two quick swells, then rest
+  function pulse(t, strength = 1) {
+    const f = t % 1
+    return 1 + strength * (0.08 * Math.exp(-(((f - 0.1) / 0.05) ** 2)) + 0.05 * Math.exp(-(((f - 0.3) / 0.05) ** 2)))
+  }
+
+  function draw(x, y, size, tilt, angle) {
+    c.save()
+    c.translate(x, y); c.rotate(tilt); c.scale(size, size)
+    c.shadowColor = GLOW; c.shadowBlur = Math.min(size * 0.25, 60 * dpr)
+    c.fillStyle = ACCENT; c.fill(HEART)
+    c.shadowBlur = 0
+    c.clip(HEART)
+    c.translate(0, 0.08); c.rotate(angle)
+    c.fillStyle = BG; c.fill(SPIRAL)
+    c.restore()
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now
+    clock += dt
+    if (clock >= CYCLE) {   // burst: new small hearts out of the big one
+      clock -= CYCLE
+      makeHearts()
+      big.size = 0; big.bump = 0.25
+    }
+    // where they meet; while flying out, where they come from
+    const cx = clock < OUT ? big.ox : big.x, cy = clock < OUT ? big.oy : big.y
+    c.fillStyle = BG; c.fillRect(0, 0, W, H)
+
+    // the big heart: grows towards the area taken in so far, swells at each merge,
+    // pops when it bursts
+    big.angle += big.turn * P.speed * dt * Math.PI * 2 / 3
+    big.phase += dt / 0.9
+    big.shown += (big.size - big.shown) * Math.min(1, dt * 6)
+    big.bump *= Math.exp(-dt * 5)
+    if (clock < OUT && big.shown > 1) big.shown *= Math.exp(-dt * 25)
+    const alone = clock >= OUT + FLOAT + IN
+    if (big.shown > 1) draw(cx, cy, big.shown * (1 + big.bump) * pulse(big.phase, alone ? 2 : 1), 0, big.angle)
+
+    for (const h of hearts) {
+      h.sway += h.swaySpeed * dt
+      h.angle += h.turn * P.speed * dt * Math.PI * 2 / 3
+      h.phase += dt / h.beat
+      if (h.merged) continue
+      const sway = [Math.sin(h.sway) * h.size * 0.3, Math.cos(h.sway * 0.7) * h.size * 0.2]
+      let x, y, size = h.size, tilt = h.tilt + Math.sin(h.sway) * 0.08
+      if (clock < OUT) {
+        // out of the big heart to its place
+        const e = easeOut(clock / OUT)
+        x = cx + (h.hx + sway[0] - cx) * e; y = cy + (h.hy + sway[1] - cy) * e
+        size *= 0.4 + 0.6 * e
+      } else {
+        x = h.hx + sway[0]; y = h.hy + sway[1]
+        const t = clock - OUT - FLOAT - h.start
+        if (t > 0) {
+          // spiral in: the distance to the meeting point shrinks while the angle turns on
+          const f = Math.min(1, t / TRAVEL), e = ease(f)
+          const r0 = Math.hypot(x - cx, y - cy), a0 = Math.atan2(y - cy, x - cx)
+          const r = r0 * (1 - e), a = a0 + h.spin * e * Math.PI
+          x = cx + Math.cos(a) * r; y = cy + Math.sin(a) * r
+          tilt *= 1 - e
+          if (f >= 1) {
+            h.merged = true
+            big.size = Math.min(big.full * 1.0, Math.sqrt(big.size ** 2 + h.size ** 2))
+            big.bump = 0.12
+            continue
+          }
+        }
+      }
+      draw(x, y, size * pulse(h.phase), tilt, h.angle)
+    }
+    // all in early: the big heart takes what is left
+    if (clock >= OUT + FLOAT + IN && hearts.some(h => !h.merged)) for (const h of hearts) h.merged = true
+    requestAnimationFrame(frame)
+  }
+
+  resize(); addEventListener('resize', resize); requestAnimationFrame(frame)
+})()
+</script>
+</body>
+</html>
