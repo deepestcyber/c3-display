@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber alarm state</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "The cyber alarm state: the last alarm and how many there have been."
+details     = """
+Fetches /cyber-alarm.state through the host upstream "cyberalarm" and shows its state:
+the last alarm (level, who reported it, when and how long ago) and the number of alarms
+to date. Fetched again every few seconds; "ago" counts on between fetches. A failed
+request shows its status; the last good state stays.
+"""
+author      = "kratenko"
+uses        = ["theme"]
+
+[params.every]
+type        = "duration"
+default     = "5s"
+min         = "1s"
+description = "Time between two requests."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  :root { --warn: #ffd200; }
+  body { background: var(--bg); color: var(--ink); overflow: hidden; }
+  .box {
+    position: fixed; inset: var(--margin);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    gap: 5vmin; text-align: center;
+  }
+  h1 {
+    margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 9vmin; line-height: 1;
+    color: var(--accent); text-shadow: 0 0 2vmin var(--glow);
+  }
+  .label {
+    font-family: var(--font-ui); font-size: 4vmin; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted, var(--ink)); opacity: 0.75;
+  }
+  .total .count {
+    font-family: var(--font-display); font-weight: 800; font-size: 26vmin; line-height: 1;
+    color: var(--warn); text-shadow: 0 0 3vmin rgba(255, 210, 0, 0.45);
+  }
+  .last { display: flex; flex-direction: column; align-items: center; gap: 1.5vmin; }
+  .last .line {
+    font-family: var(--font-ui); font-weight: 600; font-size: 6vmin; line-height: 1.2;
+  }
+  .last b { color: var(--warn); font-weight: 700; }
+  .last .ago { font-family: var(--font-display); font-size: 8vmin; color: var(--accent); }
+  .last .when { font-family: var(--font-mono); font-size: 3.5vmin; opacity: 0.7; }
+  .error {
+    position: fixed; left: var(--margin); right: var(--margin); bottom: var(--margin);
+    font-family: var(--font-mono); font-size: 2.5vmin; color: #ff5a3c; text-align: center;
+  }
+  .error:empty, .last[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>State of the Cyber</h1>
+  <div class="total">
+    <div class="label">Cyber alarms to date</div>
+    <div class="count" id="count">–</div>
+  </div>
+  <div class="last" id="last" hidden>
+    <div class="label">Last alarm</div>
+    <div class="line">level <b id="level"></b> by <b id="reporter"></b></div>
+    <div class="ago" id="ago"></div>
+    <div class="when" id="when"></div>
+  </div>
+</div>
+<div class="error" id="error"></div>
+<script>
+(() => {
+  'use strict'
+  const $ = id => document.getElementById(id)
+  const url = Deepsplay.api('cyberalarm', '/cyber-alarm.state')
+  let lastAt = null
+
+  // "how long ago", coarser the longer it is
+  function ago(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000))
+    const unit = (n, word) => `${n} ${word}${n === 1 ? '' : 's'} ago`
+    if (s < 10) return 'just now'
+    if (s < 60) return unit(s, 'second')
+    const m = Math.floor(s / 60)
+    if (m < 60) return unit(m, 'minute')
+    const h = Math.floor(m / 60)
+    if (h < 48) return m % 60 && h < 6 ? `${h} h ${m % 60} min ago` : unit(h, 'hour')
+    return unit(Math.floor(h / 24), 'day')
+  }
+
+  function tick() { if (lastAt) $('ago').textContent = ago(Date.now() - lastAt) }
+
+  function show(state) {
+    $('count').textContent = state.alarms ?? '–'
+    const last = state.last
+    if (!last || !last.timestamp) { $('last').hidden = true; lastAt = null; return }
+    lastAt = Date.parse(last.timestamp)
+    $('level').textContent = last.level ?? '?'
+    $('reporter').textContent = last.reporter || 'someone'
+    $('when').textContent = new Date(lastAt).toLocaleString('en-GB', {
+      weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    })
+    $('last').hidden = false
+    tick()
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(url, { cache: 'no-store' })
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).trim()}`)
+      const body = await res.json()
+      show((body.data && body.data.state) || {})
+      $('error').textContent = ''
+    } catch (e) {
+      $('error').textContent = String(e.message || e)
+    }
+  }
+
+  load()
+  setInterval(load, Deepsplay.params().every)
+  setInterval(tick, 1000)
+})()
+</script>
+</body>
+</html>
