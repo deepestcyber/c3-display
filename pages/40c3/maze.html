@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en" data-theme="40c3" data-variant="key">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maze</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "A random citizen finds its way through a random maze."
+details     = """
+A random maze fills the screen, open on the left and on the right. A small random citizen
+(citizen.js) enters on the left and explores: it does not know the way, it walks into the
+passages it has not seen yet, a little drawn towards the right, and goes back from dead
+ends. Cells it has been to stay lit faintly; the way it is on is drawn as a line. When it
+finds the exit, the page ends (Deepsplay.done()); shown on its own, a new maze starts.
+
+Fixed to the 40C3 theme in its key colours (green on almost black) with
+<html data-theme data-variant>, so ?theme= and ?variant= are ignored.
+"""
+author      = "kratenko"
+credits     = "Citizen creator parts from the 40C3 style guide"
+uses = ["theme"]
+
+[params.size]
+type        = "int"
+default     = 12
+min         = 3
+max         = 60
+description = "Cells across the shorter side of the screen."
+
+[params.speed]
+type        = "number"
+default     = 6
+min         = 0.5
+max         = 60
+description = "Steps per second."
+
+[params.pull]
+type        = "number"
+default     = 0.5
+min         = 0
+max         = 1
+description = "How strongly the citizen picks the passage towards the exit (0: at random)."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../theme/theme.js"></script>
+<script src="citizen.js"></script>
+<style>
+  body { background: var(--bg); overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .walker {
+    position: fixed; left: 0; top: 0; will-change: transform;
+    filter: drop-shadow(0 0 0.6vmin var(--glow));
+  }
+  .walker svg { width: 100%; height: 100%; display: block; animation: bob 0.5s ease-in-out infinite alternate; }
+  @keyframes bob { from { transform: translateY(-4%) rotate(-3deg); } to { transform: translateY(4%) rotate(3deg); } }
+  .walker.still svg { animation: none; }
+  .found {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-weight: 800; font-size: 11vmin; color: var(--accent);
+    text-shadow: 0 0 3vmin var(--glow), 0 0 1vmin var(--bg), 0 0 1vmin var(--bg);
+    opacity: 0; transition: opacity 0.6s; pointer-events: none;
+  }
+  .found.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="walker" id="walker"></div>
+<div class="found" id="found">WAY OUT</div>
+<script>
+(async () => {
+  'use strict'
+  const P = Deepsplay.params()
+  await Theme.ready
+  const C = await Citizen.load()
+  const cv = document.getElementById('c'), c = cv.getContext('2d')
+  const walker = document.getElementById('walker'), found = document.getElementById('found')
+  const css = getComputedStyle(document.documentElement)
+  const prop = (name, fallback) => css.getPropertyValue(name).trim() || fallback
+  const ACCENT = prop('--accent', '#75b44b'), BG = prop('--bg', '#000'), GLOW = prop('--glow', ACCENT)
+  const N = 1, E = 2, S = 4, Wl = 8
+  const DIRS = [[0, -1, N, S], [1, 0, E, Wl], [0, 1, S, N], [-1, 0, Wl, E]]
+  const sleep = s => new Promise(r => setTimeout(r, s * 1000))
+
+  let W, H, dpr, cell, cols, rows, ox, oy, walls, start, exit, visited, path, dead
+
+  function setup() {
+    dpr = Math.min(devicePixelRatio || 1, 2)
+    W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr
+    const margin = Math.min(W, H) * 0.04
+    cell = Math.floor((Math.min(W, H) - 2 * margin) / P.size)
+    cols = Math.floor((W - 2 * margin) / cell); rows = Math.floor((H - 2 * margin) / cell)
+    ox = Math.round((W - cols * cell) / 2); oy = Math.round((H - rows * cell) / 2)
+  }
+
+  // a maze by random depth-first search: every cell starts walled in, the search knocks
+  // down walls to cells it has not reached yet
+  function build() {
+    walls = Array.from({ length: rows }, () => Array(cols).fill(N | E | S | Wl))
+    const seen = Array.from({ length: rows }, () => Array(cols).fill(false))
+    const stack = [[Math.floor(Math.random() * cols), Math.floor(Math.random() * rows)]]
+    seen[stack[0][1]][stack[0][0]] = true
+    while (stack.length) {
+      const [x, y] = stack[stack.length - 1]
+      const next = DIRS.filter(([dx, dy]) => {
+        const nx = x + dx, ny = y + dy
+        return nx >= 0 && ny >= 0 && nx < cols && ny < rows && !seen[ny][nx]
+      })
+      if (!next.length) { stack.pop(); continue }
+      const [dx, dy, wall, back] = next[Math.floor(Math.random() * next.length)]
+      walls[y][x] &= ~wall; walls[y + dy][x + dx] &= ~back
+      seen[y + dy][x + dx] = true
+      stack.push([x + dx, y + dy])
+    }
+    start = [0, Math.floor(Math.random() * rows)]
+    exit = [cols - 1, Math.floor(Math.random() * rows)]
+    walls[start[1]][0] &= ~Wl
+    walls[exit[1]][cols - 1] &= ~E
+  }
+
+  function draw() {
+    c.fillStyle = BG; c.fillRect(0, 0, W, H)
+    // cells it has been to, and dead ends a little darker
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (!visited[y][x]) continue
+      c.fillStyle = ACCENT; c.globalAlpha = dead[y][x] ? 0.06 : 0.14
+      c.fillRect(ox + x * cell, oy + y * cell, cell, cell)
+    }
+    c.globalAlpha = 1
+    // the way it is on
+    if (path.length > 1) {
+      c.strokeStyle = ACCENT; c.globalAlpha = 0.55; c.lineWidth = cell * 0.12
+      c.lineCap = 'round'; c.lineJoin = 'round'
+      c.beginPath()
+      c.moveTo(ox - cell / 2, oy + (start[1] + 0.5) * cell)
+      for (const [x, y] of path) c.lineTo(ox + (x + 0.5) * cell, oy + (y + 0.5) * cell)
+      c.stroke(); c.globalAlpha = 1
+    }
+    // the exit
+    c.fillStyle = ACCENT; c.globalAlpha = 0.25 + 0.15 * Math.sin(performance.now() / 300)
+    c.fillRect(ox + cols * cell, oy + exit[1] * cell, cell * 0.6, cell)
+    c.globalAlpha = 1
+    // the walls
+    c.strokeStyle = ACCENT; c.lineWidth = Math.max(2, cell * 0.08); c.lineCap = 'square'
+    c.shadowColor = GLOW; c.shadowBlur = cell * 0.25
+    c.beginPath()
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const w = walls[y][x], X = ox + x * cell, Y = oy + y * cell
+      if (w & N) { c.moveTo(X, Y); c.lineTo(X + cell, Y) }
+      if (w & Wl) { c.moveTo(X, Y); c.lineTo(X, Y + cell) }
+      if (y === rows - 1 && w & S) { c.moveTo(X, Y + cell); c.lineTo(X + cell, Y + cell) }
+      if (x === cols - 1 && w & E) { c.moveTo(X + cell, Y); c.lineTo(X + cell, Y + cell) }
+    }
+    c.stroke(); c.shadowBlur = 0
+  }
+
+  // the citizen, in screen pixels, centred on cell (x, y)
+  function place(x, y, seconds) {
+    const size = cell * 0.82 / dpr
+    walker.style.width = walker.style.height = `${size}px`
+    walker.style.transition = seconds ? `transform ${seconds}s linear` : 'none'
+    const px = (ox + (x + 0.5) * cell) / dpr - size / 2, py = (oy + (y + 0.5) * cell) / dpr - size / 2
+    walker.style.transform = `translate(${px}px, ${py}px)`
+  }
+
+  async function run() {
+    setup(); build()
+    visited = Array.from({ length: rows }, () => Array(cols).fill(false))
+    dead = Array.from({ length: rows }, () => Array(cols).fill(false))
+    path = []
+    walker.replaceChildren(C.svg(C.random(Math.floor(Math.random() * 2 ** 32))))
+    walker.classList.remove('still')
+    const step = 1 / P.speed
+
+    // walk in from outside on the left
+    place(-1, start[1], 0); draw()
+    await sleep(0.8)
+    path.push(start); visited[start[1]][start[0]] = true
+    place(start[0], start[1], step); draw()
+    await sleep(step)
+
+    // explore: depth first, a passage it has not seen yet, rather one towards the exit
+    while (true) {
+      const [x, y] = path[path.length - 1]
+      if (x === exit[0] && y === exit[1]) break
+      const open = DIRS.filter(([dx, dy, wall]) => {
+        const nx = x + dx, ny = y + dy
+        return !(walls[y][x] & wall) && nx >= 0 && ny >= 0 && nx < cols && ny < rows && !visited[ny][nx]
+      })
+      if (open.length) {
+        let choice = open[Math.floor(Math.random() * open.length)]
+        if (Math.random() < P.pull) {
+          const far = ([dx, dy]) => Math.abs(exit[0] - x - dx) + Math.abs(exit[1] - y - dy)
+          choice = open.reduce((a, b) => far(b) < far(a) ? b : a)
+        }
+        const nx = x + choice[0], ny = y + choice[1]
+        visited[ny][nx] = true; path.push([nx, ny])
+      } else {
+        // a dead end: back one cell
+        dead[y][x] = true
+        path.pop()
+      }
+      const [px, py] = path[path.length - 1]
+      place(px, py, step); draw()
+      await sleep(step)
+    }
+
+    // out through the exit
+    place(cols, exit[1], step * 1.5); draw()
+    await sleep(step * 1.5)
+    walker.classList.add('still')
+    found.classList.add('show')
+    await sleep(2.5)
+    if (Deepsplay.done) Deepsplay.done()
+    // shown on its own the page goes on: a new maze
+    await sleep(2)
+    found.classList.remove('show')
+    run()
+  }
+
+  // the exit glows on between steps
+  ;(function glow() { if (walls) draw(); requestAnimationFrame(glow) })()
+  run()
+})()
+</script>
+</body>
+</html>

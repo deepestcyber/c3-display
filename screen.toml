@@ -61,6 +61,10 @@ path = "40c3/memory.html?done=true"
 duration = "2m"   # at most; ends when all pairs are found
 
 [[page]]
+path = "40c3/maze.html"
+duration = "2m"   # at most; ends when the citizen finds the exit
+
+[[page]]
 path = "argos.html"
 
 [[page]]
