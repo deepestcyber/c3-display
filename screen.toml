@@ -47,6 +47,16 @@ duration = "5s"
 path = "40c3/watching-you.html"
 
 [[page]]
+path = "hearts.html"
+duration = "20s"   # one cycle: float, gather, the big heart beating
+
+[[page]]
+path = "pong.html"
+
+[[page]]
+path = "blockfall.html"
+
+[[page]]
 path = "argos.html"
 
 [[page]]

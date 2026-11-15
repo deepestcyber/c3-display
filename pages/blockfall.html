@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockfall</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "A falling-block puzzle that plays itself."
+details     = """
+Pieces of four blocks fall into a well, ten wide and twenty deep. A player made of a few
+rules places them: for every turn and column it can reach, it counts the lines it would
+clear, the holes it would leave, how high and how ragged the stack would get, and takes
+the best; now and then it takes a worse one, so the stack grows. Full rows flash and go.
+The pieces fall faster every ten lines; when the well is full, the stack dissolves and a
+new game starts.
+
+Colours and fonts from the theme: the pieces in shades between the accent and the ink.
+"""
+author      = "kratenko"
+uses        = ["theme"]
+
+[params.mistakes]
+type        = "number"
+default     = 0.08
+min         = 0
+max         = 1
+description = "How often the player places a piece worse than it could (0: never)."
+
+[params.tempo]
+type        = "number"
+default     = 1
+min         = 0.2
+max         = 5
+description = "How fast the player moves and the pieces fall."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  body { background: var(--bg); overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  'use strict'
+  const P = Deepsplay.params()
+  const cv = document.getElementById('c'), c = cv.getContext('2d')
+  const css = getComputedStyle(document.documentElement)
+  const prop = (name, fallback) => css.getPropertyValue(name).trim() || fallback
+  const BG = prop('--bg', '#000'), INK = prop('--ink', '#fff'), ACCENT = prop('--accent', '#6171ff')
+  const GLOW = prop('--glow', ACCENT), FONT = prop('--font-display', 'sans-serif')
+  const COLS = 10, ROWS = 20
+
+  // any CSS colour as [r, g, b]
+  function rgb(col) {
+    const k = document.createElement('canvas').getContext('2d')
+    k.fillStyle = col; k.fillRect(0, 0, 1, 1)
+    return [...k.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+  }
+  const A = rgb(ACCENT), I = rgb(INK)
+  // seven shades from the accent towards the ink, one per piece
+  const SHADES = [0, 0.5, 0.15, 0.65, 0.3, 0.8, 0.42].map(f =>
+    `rgb(${A.map((v, i) => Math.round(v + (I[i] - v) * f)).join(',')})`)
+
+  // the seven pieces, each as its rotations (cells as [x, y])
+  const SHAPES = [
+    [[0, 1], [1, 1], [2, 1], [3, 1]],   // bar
+    [[0, 0], [1, 0], [0, 1], [1, 1]],   // square
+    [[1, 0], [0, 1], [1, 1], [2, 1]],   // tee
+    [[0, 0], [0, 1], [1, 1], [2, 1]],   // hook left
+    [[2, 0], [0, 1], [1, 1], [2, 1]],   // hook right
+    [[1, 0], [2, 0], [0, 1], [1, 1]],   // step right
+    [[0, 0], [1, 0], [1, 1], [2, 1]],   // step left
+  ]
+  const ROT = SHAPES.map((cells, kind) => {
+    const n = kind === 0 ? 4 : kind === 1 ? 2 : 3, out = []
+    let cur = cells
+    for (let r = 0; r < (kind === 1 ? 1 : 4); r++) {
+      const minX = Math.min(...cur.map(p => p[0])), minY = Math.min(...cur.map(p => p[1]))
+      out.push(cur.map(([x, y]) => [x - minX, y - minY]))
+      cur = cur.map(([x, y]) => [n - 1 - y, x])
+    }
+    return out
+  })
+
+  let W, H, dpr, cell, ox, oy
+  let board, piece, next, bag = [], lines = 0, score = 0, plan, clearing = null, over = null
+  let fall = 0, move = 0, last = performance.now()
+
+  function nextKind() {
+    if (!bag.length) bag = [0, 1, 2, 3, 4, 5, 6].sort(() => Math.random() - 0.5)
+    return bag.pop()
+  }
+
+  function fits(b, kind, rot, px, py) {
+    for (const [x, y] of ROT[kind][rot]) {
+      const cx = px + x, cy = py + y
+      if (cx < 0 || cx >= COLS || cy >= ROWS) return false
+      if (cy >= 0 && b[cy][cx] != null) return false
+    }
+    return true
+  }
+
+  // how good a board is: lines cleared help, height, holes and ragged tops hurt
+  function rate(b, cleared) {
+    const heights = []
+    let holes = 0
+    for (let x = 0; x < COLS; x++) {
+      let y = 0
+      while (y < ROWS && b[y][x] == null) y++
+      heights.push(ROWS - y)
+      for (; y < ROWS; y++) if (b[y][x] == null) holes++
+    }
+    let bump = 0
+    for (let x = 1; x < COLS; x++) bump += Math.abs(heights[x] - heights[x - 1])
+    const total = heights.reduce((s, h) => s + h, 0)
+    return -0.51 * total + 0.76 * cleared - 0.36 * holes - 0.18 * bump
+  }
+
+  function place(b, kind, rot, px, py) {
+    const nb = b.map(r => r.slice())
+    for (const [x, y] of ROT[kind][rot]) if (py + y >= 0) nb[py + y][px + x] = kind
+    const full = nb.filter(r => r.every(v => v != null)).length
+    return [nb, full]
+  }
+
+  // the player: every turn and column, dropped straight down, rated; the best one, or
+  // now and then one of the next best
+  function choose(kind) {
+    const options = []
+    ROT[kind].forEach((cells, rot) => {
+      const w = Math.max(...cells.map(p => p[0])) + 1
+      for (let px = 0; px + w <= COLS; px++) {
+        let py = -2
+        if (!fits(board, kind, rot, px, py)) continue
+        while (fits(board, kind, rot, px, py + 1)) py++
+        const [nb, full] = place(board, kind, rot, px, py)
+        options.push({ rot, px, score: rate(nb, full) })
+      }
+    })
+    options.sort((a, b) => b.score - a.score)
+    if (!options.length) return null
+    const pick = Math.random() < P.mistakes ? Math.min(options.length - 1, 1 + Math.floor(Math.random() * 4)) : 0
+    return options[pick]
+  }
+
+  function spawn() {
+    const kind = next ?? nextKind()
+    next = nextKind()
+    piece = { kind, rot: 0, x: 3, y: -1 }
+    if (!fits(board, kind, 0, piece.x, piece.y)) { gameOver(); return }
+    plan = choose(kind)
+    if (!plan) gameOver()
+  }
+
+  function newGame() {
+    board = Array.from({ length: ROWS }, () => Array(COLS).fill(null))
+    lines = 0; score = 0; over = null; next = null
+    spawn()
+  }
+
+  function gameOver() { piece = null; over = { t: 0 } }
+
+  function level() { return Math.floor(lines / 10) }
+
+  function lock() {
+    for (const [x, y] of ROT[piece.kind][piece.rot]) if (piece.y + y >= 0) board[piece.y + y][piece.x + x] = piece.kind
+    piece = null
+    const full = board.map((r, y) => r.every(v => v != null) ? y : -1).filter(y => y >= 0)
+    if (full.length) clearing = { rows: full, t: 0 }
+    else spawn()
+  }
+
+  function update(dt) {
+    dt *= P.tempo
+    if (over) {
+      over.t += dt
+      if (over.t > 3.5) newGame()
+      return
+    }
+    if (clearing) {
+      clearing.t += dt
+      if (clearing.t > 0.45) {
+        const n = clearing.rows.length
+        board = board.filter((_, y) => !clearing.rows.includes(y))
+        while (board.length < ROWS) board.unshift(Array(COLS).fill(null))
+        lines += n; score += [0, 100, 300, 500, 800][n] * (level() + 1)
+        clearing = null
+        spawn()
+      }
+      return
+    }
+    if (!piece) return
+
+    // the player turns and slides the piece towards its plan, a step at a time
+    move += dt
+    while (move > 0.07) {
+      move -= 0.07
+      if (piece.rot !== plan.rot) {
+        const r = (piece.rot + 1) % ROT[piece.kind].length
+        if (fits(board, piece.kind, r, piece.x, piece.y)) piece.rot = r
+        else if (fits(board, piece.kind, r, piece.x - 1, piece.y)) { piece.rot = r; piece.x-- }
+        else break
+      } else if (piece.x !== plan.px) {
+        const dx = Math.sign(plan.px - piece.x)
+        if (fits(board, piece.kind, piece.rot, piece.x + dx, piece.y)) piece.x += dx
+        else break
+      } else break
+    }
+
+    // gravity; once in place, the player drops it quickly
+    const inPlace = piece.rot === plan.rot && piece.x === plan.px
+    const every = inPlace ? 0.025 : Math.max(0.08, 0.6 * 0.85 ** level())
+    fall += dt
+    while (piece && fall > every) {
+      fall -= every
+      if (fits(board, piece.kind, piece.rot, piece.x, piece.y + 1)) piece.y++
+      else { fall = 0; lock() }
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 2)
+    W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr
+    cell = Math.floor(Math.min(H * 0.9 / ROWS, W * 0.6 / COLS))
+    ox = Math.round(W / 2 - cell * COLS * 0.75); oy = Math.round((H - cell * ROWS) / 2)
+  }
+
+  function block(x, y, kind, alpha = 1, size = cell) {
+    const g = Math.max(1, size * 0.08)
+    c.globalAlpha = alpha
+    c.fillStyle = SHADES[kind]
+    c.fillRect(x + g, y + g, size - 2 * g, size - 2 * g)
+    // a lighter inner edge, so the blocks read as tiles
+    c.globalAlpha = alpha * 0.35; c.fillStyle = BG
+    c.fillRect(x + size * 0.3, y + size * 0.3, size * 0.4, size * 0.4)
+    c.globalAlpha = 1
+  }
+
+  function draw() {
+    c.fillStyle = BG; c.fillRect(0, 0, W, H)
+    const bw = cell * COLS, bh = cell * ROWS
+
+    // the well
+    c.strokeStyle = ACCENT; c.lineWidth = Math.max(2, cell * 0.08)
+    c.shadowColor = GLOW; c.shadowBlur = cell * 0.6
+    c.strokeRect(ox - c.lineWidth, oy - c.lineWidth, bw + 2 * c.lineWidth, bh + 2 * c.lineWidth)
+    c.shadowBlur = 0
+    c.fillStyle = INK; c.globalAlpha = 0.05
+    for (let x = 1; x < COLS; x++) c.fillRect(ox + x * cell - 0.5, oy, 1, bh)
+    c.globalAlpha = 1
+
+    // the stack; while game over, it dissolves from the top
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const k = board[y][x]
+      if (k == null) continue
+      let a = 1
+      if (clearing && clearing.rows.includes(y)) {
+        // full rows flash and fade
+        const f = clearing.t / 0.45
+        c.fillStyle = INK; c.globalAlpha = (1 - f) * (Math.sin(f * 30) > 0 ? 1 : 0.4)
+        c.fillRect(ox + x * cell, oy + y * cell, cell, cell); c.globalAlpha = 1
+        continue
+      }
+      if (over) a = Math.max(0, Math.min(1, 1 - (over.t * 1.2 - y / ROWS * 1.5)))
+      if (a > 0) block(ox + x * cell, oy + y * cell, k, a)
+    }
+
+    if (piece) {
+      // where it will land, faintly
+      let gy = piece.y
+      while (fits(board, piece.kind, piece.rot, piece.x, gy + 1)) gy++
+      for (const [x, y] of ROT[piece.kind][piece.rot]) {
+        if (gy + y < 0) continue
+        c.strokeStyle = SHADES[piece.kind]; c.globalAlpha = 0.3; c.lineWidth = Math.max(1, cell * 0.06)
+        c.strokeRect(ox + (piece.x + x) * cell + cell * 0.12, oy + (gy + y) * cell + cell * 0.12, cell * 0.76, cell * 0.76)
+        c.globalAlpha = 1
+      }
+      c.shadowColor = GLOW; c.shadowBlur = cell * 0.5
+      for (const [x, y] of ROT[piece.kind][piece.rot]) if (piece.y + y >= 0) block(ox + (piece.x + x) * cell, oy + (piece.y + y) * cell, piece.kind)
+      c.shadowBlur = 0
+    }
+
+    // beside the well: the next piece, lines and score
+    const sx = ox + bw + cell * 2
+    c.textAlign = 'left'; c.textBaseline = 'top'
+    const label = (text, y) => { c.font = `600 ${cell * 0.7}px ${FONT}`; c.fillStyle = INK; c.globalAlpha = 0.55; c.fillText(text, sx, y); c.globalAlpha = 1 }
+    const value = (text, y) => { c.font = `800 ${cell * 1.5}px ${FONT}`; c.fillStyle = ACCENT; c.fillText(text, sx, y) }
+    label('NEXT', oy)
+    if (next != null) for (const [x, y] of ROT[next][0]) block(sx + x * cell * 0.8, oy + cell * 1.2 + y * cell * 0.8, next, 1, cell * 0.8)
+    label('LINES', oy + cell * 5); value(String(lines), oy + cell * 6)
+    label('LEVEL', oy + cell * 9); value(String(level() + 1), oy + cell * 10)
+    label('SCORE', oy + cell * 13); value(String(score), oy + cell * 14)
+
+    if (over && over.t > 0.3) {
+      c.textAlign = 'center'; c.textBaseline = 'middle'
+      c.font = `800 ${cell * 1.6}px ${FONT}`; c.fillStyle = INK
+      c.shadowColor = GLOW; c.shadowBlur = cell
+      c.fillText('GAME OVER', ox + bw / 2, oy + bh / 2)
+      c.shadowBlur = 0
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now
+    update(dt); draw()
+    requestAnimationFrame(frame)
+  }
+
+  resize(); addEventListener('resize', resize)
+  newGame()
+  // start a game already under way: a few rows of rubble with gaps
+  for (let y = ROWS - 1; y >= ROWS - 4 - Math.floor(Math.random() * 4); y--) {
+    const gap = Math.floor(Math.random() * COLS)
+    for (let x = 0; x < COLS; x++) if (x !== gap && Math.random() < 0.85) board[y][x] = Math.floor(Math.random() * 7)
+  }
+  plan = choose(piece.kind)
+  requestAnimationFrame(frame)
+})()
+</script>
+</body>
+</html>

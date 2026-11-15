@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pong</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "Two paddles play a ball game against each other, nobody at the controls."
+details     = """
+A ball bounces between two paddles that play on their own. Each one guesses where the ball
+will arrive, walls included, but not quite exactly, and the faster the ball, the worse the
+guess, so now and then one misses. The ball gets faster with every hit; where it hits the
+paddle decides the angle it leaves at. The first to 11 wins, then a new game starts.
+
+Colours and fonts from the theme.
+"""
+author      = "kratenko"
+uses        = ["theme"]
+
+[params.skill]
+type        = "number"
+default     = 1
+min         = 0.2
+max         = 5
+description = "How well the paddles play: higher misses less."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  body { background: var(--bg); overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  'use strict'
+  const P = Deepsplay.params()
+  const cv = document.getElementById('c'), c = cv.getContext('2d')
+  const css = getComputedStyle(document.documentElement)
+  const color = (name, fallback) => css.getPropertyValue(name).trim() || fallback
+  const ACCENT = color('--accent', '#6171ff'), INK = color('--ink', '#fff'), GLOW = color('--glow', ACCENT)
+  const FONT = color('--font-display', 'sans-serif')
+  const WIN = 11
+
+  let W, H, dpr, u   // u: one hundredth of the screen height
+  let ball, trail, pads, score = [0, 0], pause = 1, banner = null, last = performance.now()
+
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 2)
+    W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr
+    u = H / 100
+    pads = pads || [{ side: 0 }, { side: 1 }]
+    for (const p of pads) {
+      p.w = 1.6 * u; p.h = 14 * u
+      p.x = p.side ? W - 4 * u - p.w : 4 * u
+      p.y = p.y ?? H / 2
+      p.max = 70 * u    // speed per second
+    }
+    if (!ball) serve(Math.random() < 0.5 ? 0 : 1)
+  }
+
+  // the ball starts in the middle towards `to`, at a random angle
+  function serve(to) {
+    const a = (Math.random() - 0.5) * 0.9
+    ball = { x: W / 2, y: H * (0.3 + Math.random() * 0.4), r: 1.3 * u, speed: 75 * u, vx: 0, vy: 0, hits: 0 }
+    ball.vx = Math.cos(a) * ball.speed * (to ? 1 : -1); ball.vy = Math.sin(a) * ball.speed
+    trail = []
+    for (const p of pads) p.aim = null
+    pause = 0.9
+  }
+
+  // where the ball will reach x, bouncing off the top and bottom walls
+  function predict(x) {
+    const t = (x - ball.x) / ball.vx
+    const lo = ball.r, span = H - 2 * ball.r
+    let y = ball.y + ball.vy * t - lo
+    y = ((y % (2 * span)) + 2 * span) % (2 * span)
+    return lo + (y > span ? 2 * span - y : y)
+  }
+
+  function think(p) {
+    const coming = p.side ? ball.vx > 0 : ball.vx < 0
+    if (!coming) { p.aim = null; p.target = H / 2 + Math.sin(performance.now() / 900 + p.side * 2) * 5 * u; return }
+    if (p.aim == null) {
+      // one guess per approach: the faster the ball, the bigger the error
+      const err = (ball.speed / (60 * u) - 0.6) * 14 * u / P.skill
+      const hitX = p.side ? p.x - ball.r : p.x + p.w + ball.r
+      // aim off the middle of the paddle a bit, to send the ball off at an angle
+      p.aim = predict(hitX) + (Math.random() - 0.5) * 2 * err + (Math.random() - 0.5) * p.h * 0.6
+    }
+    p.target = p.aim
+  }
+
+  function step(dt) {
+    for (const p of pads) {
+      think(p)
+      const d = p.target - p.y
+      p.y += Math.sign(d) * Math.min(Math.abs(d), p.max * dt)
+      p.y = Math.max(p.h / 2, Math.min(H - p.h / 2, p.y))
+    }
+    if (pause > 0) { pause -= dt; return }
+
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt
+    if (ball.y < ball.r) { ball.y = ball.r; ball.vy = Math.abs(ball.vy) }
+    if (ball.y > H - ball.r) { ball.y = H - ball.r; ball.vy = -Math.abs(ball.vy) }
+
+    for (const p of pads) {
+      const front = p.side ? p.x : p.x + p.w
+      const coming = p.side ? ball.vx > 0 : ball.vx < 0
+      const reached = p.side ? ball.x + ball.r >= front : ball.x - ball.r <= front
+      const behind = p.side ? ball.x > p.x + p.w : ball.x < p.x
+      if (coming && reached && !behind && Math.abs(ball.y - p.y) <= p.h / 2 + ball.r) {
+        // the further from the middle of the paddle, the steeper it leaves
+        const off = Math.max(-1, Math.min(1, (ball.y - p.y) / (p.h / 2 + ball.r)))
+        const a = off * 1.0
+        ball.hits++
+        ball.speed = Math.min(150 * u, ball.speed * 1.08)
+        ball.vx = Math.cos(a) * ball.speed * (p.side ? -1 : 1)
+        ball.vy = Math.sin(a) * ball.speed
+        ball.x = p.side ? front - ball.r : front + ball.r
+        p.flash = 1
+      }
+    }
+
+    // out: a point for the other side
+    if (ball.x < -ball.r * 4 || ball.x > W + ball.r * 4) {
+      const winner = ball.x < 0 ? 1 : 0
+      score[winner]++
+      if (score[winner] >= WIN) {
+        banner = { side: winner, t: 3 }
+        score = [0, 0]
+      }
+      serve(winner ? 0 : 1)   // the one who lost the point gets the ball
+      if (banner) pause = 3
+    }
+
+    trail.push([ball.x, ball.y]); if (trail.length > 14) trail.shift()
+  }
+
+  function draw() {
+    c.fillStyle = color('--bg', '#000'); c.fillRect(0, 0, W, H)
+    c.shadowColor = GLOW
+
+    // the net
+    c.fillStyle = INK; c.globalAlpha = 0.25
+    for (let y = u; y < H; y += 5 * u) c.fillRect(W / 2 - 0.4 * u, y, 0.8 * u, 2.6 * u)
+    c.globalAlpha = 1
+
+    // the score
+    c.font = `700 ${16 * u}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'top'
+    c.fillStyle = INK; c.globalAlpha = 0.5
+    c.fillText(score[0], W / 2 - 14 * u, 5 * u); c.fillText(score[1], W / 2 + 14 * u, 5 * u)
+    c.globalAlpha = 1
+
+    // the paddles, lighting up when they hit
+    for (const p of pads) {
+      p.flash = Math.max(0, (p.flash || 0) - 0.05)
+      c.shadowBlur = (1.5 + p.flash * 4) * u
+      c.fillStyle = ACCENT
+      c.fillRect(p.x, p.y - p.h / 2, p.w, p.h)
+      if (p.flash) { c.globalAlpha = p.flash; c.fillStyle = INK; c.fillRect(p.x, p.y - p.h / 2, p.w, p.h); c.globalAlpha = 1 }
+    }
+
+    // the ball and its trail
+    c.shadowBlur = 0
+    trail.forEach(([x, y], i) => {
+      c.globalAlpha = (i + 1) / trail.length * 0.35
+      c.fillStyle = ACCENT
+      c.beginPath(); c.arc(x, y, ball.r * (0.4 + 0.6 * (i + 1) / trail.length), 0, 7); c.fill()
+    })
+    c.globalAlpha = pause > 0 && !banner ? 0.5 + 0.5 * Math.sin(performance.now() / 80) : 1
+    c.shadowBlur = 2.5 * u; c.fillStyle = INK
+    c.beginPath(); c.arc(ball.x, ball.y, ball.r, 0, 7); c.fill()
+    c.globalAlpha = 1; c.shadowBlur = 0
+
+    // the winner of a game
+    if (banner) {
+      c.font = `800 ${11 * u}px ${FONT}`; c.textBaseline = 'middle'
+      c.fillStyle = ACCENT; c.shadowBlur = 3 * u
+      c.fillText(banner.side ? 'RIGHT WINS' : 'LEFT WINS', W / 2, H / 2)
+      c.shadowBlur = 0
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now
+    if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null }
+    // small steps, so a fast ball cannot pass through a paddle
+    const n = Math.ceil(dt / 0.004)
+    for (let i = 0; i < n; i++) step(dt / n)
+    draw()
+    requestAnimationFrame(frame)
+  }
+
+  resize(); addEventListener('resize', resize); requestAnimationFrame(frame)
+})()
+</script>
+</body>
+</html>
