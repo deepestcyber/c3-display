@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en" data-theme="40c3" data-variant="key">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citizens 1.4</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "Random 40C3 citizens from the reworked citizen creator parts of style guide 1.4."
+details     = """
+Random citizens from the citizen creator parts of the 40C3 style guide 1.4 (citizen14.js):
+heads, hair, hats, eyes, noses, mouths, bodies, and deco for head and body. In a grid that
+fills the screen; every few seconds one citizen is replaced by a new one.
+
+Fixed to the 40C3 theme in its key colours (green on almost black) with
+<html data-theme data-variant>, so ?theme= and ?variant= are ignored.
+"""
+author      = "kratenko"
+credits     = "Citizen creator parts from the 40C3 style guide 1.4 (CC0)"
+uses = ["theme"]
+
+[params.count]
+type        = "int"
+default     = 12
+min         = 1
+max         = 200
+description = "Number of citizens on the screen (rounded to fill the grid)."
+
+[params.interval]
+type        = "duration"
+default     = "1500ms"
+min         = "100ms"
+description = "Time between two citizens being replaced."
+
+[params.replace]
+type        = "bool"
+default     = true
+description = "Replace citizens one by one; false keeps them."
+
+[params.colors]
+type        = "enum"
+values      = ["original", "theme"]
+default     = "original"
+description = "The parts' own colours, or the theme's palette."
+
+[params.citizen]
+type        = "string"
+description = "Show only this citizen, as encoded by Citizen14.encode (e.g. hCat.r-.tCap.e1.n0.m4.bHoodie.fBlush.kMate)."
+
+[params.seed]
+type        = "int"
+description = "Start from this seed; the same seed gives the same citizens."
+
+[params.labels]
+type        = "bool"
+default     = false
+description = "Show each citizen's code below it."
+
+[params.seeds]
+type        = "bool"
+default     = false
+description = "Show each citizen's seed below it, to point one out."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../theme/theme.js"></script>
+<script src="citizen14.js"></script>
+<style>
+  #grid { position: fixed; inset: var(--field-margin); display: grid; gap: 1vmin; }
+  #grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 0; }
+  #grid svg { flex: 1 1 0; min-height: 0; width: 100%; transition: opacity 500ms ease;
+             filter: drop-shadow(0 0 0.6vmin var(--glow)); }
+  #grid svg.out { opacity: 0; }
+  #grid figcaption { font: 1.3vmin var(--font-mono); color: var(--ink-faint); text-align: center; max-width: 100%; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script>
+(async () => {
+  'use strict'
+  const P = Deepsplay.params()
+  await Theme.ready
+  const C = await Citizen14.load()
+  const grid = document.getElementById('grid')
+  const colors = () => {
+    if (P.colors !== 'theme') return {}
+    const p = Theme.palette()
+    return { green: Theme.rgba(Theme.color('--accent')), light: Theme.rgba(p[0]), dark: Theme.token('--bg') || '#000' }
+  }
+  let seed = P.seed ?? Math.floor(Math.random() * 2 ** 32)
+  const nextSpec = () => C.random(seed++ >>> 0)
+  function cell(spec) {
+    const fig = document.createElement('figure')
+    fig.append(C.svg(spec, { colors: colors() }))
+    if (P.labels || P.seeds) {
+      const cap = document.createElement('figcaption')
+      cap.textContent = [P.seeds ? spec.seed : null, P.labels ? Citizen14.encode(spec) : null].filter(x => x != null).join(' ')
+      fig.append(cap)
+    }
+    return fig
+  }
+  if (P.citizen) {
+    grid.style.gridTemplate = '1fr / 1fr'
+    grid.append(cell(Citizen14.decode(P.citizen)))
+    return
+  }
+  const W = grid.clientWidth, H = grid.clientHeight
+  const cols = Math.max(1, Math.round(Math.sqrt(P.count * W / H)))
+  const rows = Math.max(1, Math.ceil(P.count / cols))
+  grid.style.gridTemplate = `repeat(${rows}, 1fr) / repeat(${cols}, 1fr)`
+  for (let i = 0; i < rows * cols; i++) grid.append(cell(nextSpec()))
+  if (P.replace) {
+    setInterval(() => {
+      const fig = grid.children[Math.floor(Math.random() * grid.children.length)]
+      fig.querySelector('svg').classList.add('out')
+      setTimeout(() => fig.replaceWith(cell(nextSpec())), 500)
+    }, P.interval)
+  }
+})()
+</script>
+</body>
+</html>

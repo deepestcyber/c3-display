@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en" data-theme="40c3" data-variant="key">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citizen lab</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "Workbench for citizen14.js: every head (or any part) with chosen fixed parts, to find and fix placements."
+details     = """
+A page to work with, not for the rotation. Choose the parts that stay fixed at the top; the
+grid shows one citizen per value of the part chosen under "rows" (all heads by default),
+and with "columns" a second part across, e.g. every head with every hat. A combination the
+builder would never make (a hat on cat ears, a keyboard on the flat body, ...) is not drawn;
+its tile says which rule it breaks.
+
+Every tile shows its code. Click a tile to see that citizen big, with the boxes of its parts
+on request; its address is ?citizen=<code>, so a single citizen can be named and opened
+again. Everything chosen is kept in the address too, and in the browser: when deepsplay
+reloads the page after a change to the source, the last choice comes back. "reset" clears it.
+"""
+author      = "kratenko"
+credits     = "Citizen creator parts from the 40C3 style guide 1.4 (CC0)"
+uses = ["theme"]
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../theme/theme.js"></script>
+<script src="citizen14.js"></script>
+<style>
+  html, body { overflow: auto; height: auto; }
+  body { background: var(--bg); color: var(--ink); margin: 0; font: 13px var(--font-mono); }
+  header {
+    position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: end; padding: 8px 12px;
+  }
+  header h1 { margin: 0 8px 0 0; font: 28px var(--font-display); color: var(--accent); align-self: center; }
+  label { display: flex; flex-direction: column; gap: 2px; color: var(--ink-faint); font-size: 11px; }
+  select, input, button {
+    font: 12px var(--font-mono); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); padding: 3px 5px;
+  }
+  select[multiple] { height: 64px; }
+  button { cursor: pointer; }
+  button.on { background: var(--accent); color: var(--bg); }
+  .vary select { border-color: var(--accent); }
+  main { padding: 10px 12px 40px; }
+  .grid { display: grid; gap: 8px; }
+  .rowhead, .colhead { color: var(--accent); font-size: 12px; align-self: center; overflow-wrap: anywhere; }
+  .colhead { text-align: center; }
+  figure { margin: 0; cursor: zoom-in; border: 1px solid transparent; }
+  figure:hover { border-color: var(--line); }
+  figure svg { width: var(--tile); height: var(--tile); display: block; background: #0a1f08; }
+  figure .no {
+    width: var(--tile); height: var(--tile); display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 6px; box-sizing: border-box; color: var(--ink-faint); font-size: 10px;
+    background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(255, 255, 255, 0.04) 6px 12px);
+    border: 1px dashed var(--line);
+  }
+  figcaption { font-size: 9px; color: var(--ink-faint); width: var(--tile); overflow-wrap: anywhere; padding-top: 2px; }
+  .zoom { display: grid; grid-template-columns: minmax(0, 70vh) 1fr; gap: 20px; align-items: start; }
+  .zoom .big { position: relative; }
+  .zoom .big svg { width: 100%; height: auto; display: block; background: #0a1f08; }
+  .zoom code { font-size: 16px; color: var(--accent); overflow-wrap: anywhere; }
+  .zoom table { border-collapse: collapse; margin-top: 10px; }
+  .zoom td { padding: 2px 10px 2px 0; }
+  .zoom td:first-child { color: var(--ink-faint); }
+  .zoom .why { color: #ff8a6a; margin-top: 10px; }
+  .zoom .tools { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header id="bar">
+  <h1>Citizen lab</h1>
+</header>
+<main id="main"></main>
+<script>
+(async () => {
+  'use strict'
+  await Theme.ready
+  const C = await Citizen14.load()
+  const { KINDS, PREFIX } = Citizen14
+  const LABEL = { head: 'head', hair: 'hair', hat: 'hat', eyes: 'eyes', nose: 'nose', mouth: 'mouth', body: 'body', decoHead: 'head deco', decoBody: 'body deco' }
+  const LIST = ['decoHead', 'decoBody']
+  const short = (kind, name) => name ? name.slice(PREFIX[kind].length) : '-'
+  const full = (kind, s) => !s || s === '-' ? null : PREFIX[kind] + s
+  const NS = 'http://www.w3.org/2000/svg'
+  const main = document.getElementById('main'), bar = document.getElementById('bar')
+
+  // the state, all in the address
+  const DEFAULTS = { rows: 'head', cols: '', head: 'Round0', hair: '-', hat: '-', eyes: '1', nose: '0', mouth: '4',
+    body: 'Halfcircle', decoHead: '', decoBody: '', size: '150', all: '' }
+  // deepsplay reloads the page on every save to its original address, which drops what is in
+  // the address: so the state is kept in the browser too, and comes back when the address
+  // has none of its own
+  const STORE = 'citizen14-lab'
+  const known = [...Object.keys(DEFAULTS), 'citizen']
+  let q = new URLSearchParams(location.search)
+  if (![...q.keys()].some(k => known.includes(k))) {
+    try { q = new URLSearchParams(localStorage.getItem(STORE) || '') } catch { /* no storage: defaults */ }
+  }
+  const state = Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, q.get(k) ?? DEFAULTS[k]]))
+  let zoom = q.get('citizen')
+
+  function save() {
+    const p = new URLSearchParams()
+    for (const [k, v] of Object.entries(state)) if (v !== DEFAULTS[k]) p.set(k, v)
+    if (zoom) p.set('citizen', zoom)
+    // keep other parameters of the address (e.g. deepsplay's own)
+    const keep = new URLSearchParams(location.search)
+    for (const k of known) keep.delete(k)
+    for (const [k, v] of p) keep.set(k, v)
+    history.replaceState(null, '', `${location.pathname}${keep.toString() ? '?' + keep : ''}`)
+    try { localStorage.setItem(STORE, p.toString()) } catch { /* no storage */ }
+  }
+
+  // ---------- the controls ----------
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag)
+    for (const [k, v] of Object.entries(attrs)) k === 'class' ? e.className = v : e.setAttribute(k, v)
+    e.append(...kids); return e
+  }
+  function select(name, options, value, multiple = false) {
+    const s = el('select', multiple ? { multiple: '' } : {})
+    for (const [v, t] of options) {
+      const o = el('option', { value: v }, t)
+      if (multiple ? value.split('+').includes(v) : v === value) o.selected = true
+      s.append(o)
+    }
+    s.addEventListener('change', () => {
+      state[name] = multiple ? [...s.selectedOptions].map(o => o.value).join('+') : s.value
+      zoom = null; save(); render()
+    })
+    return s
+  }
+  const kindOptions = (kind, withNone) =>
+    [...(withNone ? [['-', '(none)']] : []), ...C.names(kind).map(n => [short(kind, n), short(kind, n)])]
+
+  bar.append(
+    el('label', { class: 'vary' }, 'rows', select('rows', KINDS.map(k => [k, LABEL[k]]), state.rows)),
+    el('label', { class: 'vary' }, 'columns', select('cols', [['', '(none)'], ...KINDS.map(k => [k, LABEL[k]])], state.cols)))
+  for (const kind of KINDS) {
+    const multi = LIST.includes(kind)
+    bar.append(el('label', {}, LABEL[kind], select(kind, kindOptions(kind, !multi && kind !== 'head' && kind !== 'eyes'), state[kind], multi)))
+  }
+  const size = el('input', { type: 'range', min: '70', max: '360', value: state.size })
+  size.addEventListener('input', () => { state.size = size.value; document.body.style.setProperty('--tile', `${size.value}px`); save() })
+  document.body.style.setProperty('--tile', `${state.size}px`)
+  const all = el('button', { class: state.all ? 'on' : '' }, 'draw forbidden too')
+  all.addEventListener('click', () => { state.all = state.all ? '' : '1'; all.classList.toggle('on', !!state.all); save(); render() })
+  const reset = el('button', {}, 'reset')
+  reset.addEventListener('click', () => {
+    try { localStorage.removeItem(STORE) } catch { /* no storage */ }
+    const keep = new URLSearchParams(location.search)
+    for (const k of known) keep.delete(k)
+    location.replace(`${location.pathname}${keep.toString() ? '?' + keep : ''}`)
+  })
+  bar.append(el('label', {}, 'size', size), all, reset)
+
+  // ---------- the grid ----------
+  // the fixed parts, with one kind (or two) set per tile
+  function specWith(over) {
+    const spec = {}
+    for (const kind of KINDS) {
+      if (LIST.includes(kind)) spec[kind] = state[kind] ? state[kind].split('+').map(s => full(kind, s)) : []
+      else spec[kind] = full(kind, state[kind])
+    }
+    for (const [kind, name] of Object.entries(over)) spec[kind] = LIST.includes(kind) ? (name ? [name] : []) : name
+    return spec
+  }
+  // the values a varied kind runs through: every part, and none where that is possible
+  const values = kind => [...(['head', 'eyes'].includes(kind) ? [] : [null]), ...C.names(kind)]
+
+  function tile(spec) {
+    const code = Citizen14.encode(spec)
+    const why = C.check(spec)
+    const fig = el('figure', { title: code })
+    if (why.length && !state.all) fig.append(el('div', { class: 'no' }, why.join('; ')))
+    else fig.append(C.svg(spec))
+    fig.append(el('figcaption', {}, code))
+    fig.addEventListener('click', () => { zoom = code; save(); render(); scrollTo(0, 0) })
+    return fig
+  }
+
+  function grid() {
+    const rows = values(state.rows), cols = state.cols && state.cols !== state.rows ? values(state.cols) : null
+    const g = el('div', { class: 'grid' })
+    if (!cols) {
+      g.style.gridTemplateColumns = 'repeat(auto-fill, minmax(var(--tile), max-content))'
+      for (const r of rows) {
+        const f = tile(specWith({ [state.rows]: r }))
+        f.querySelector('figcaption').prepend(el('b', {}, `${short(state.rows, r)} `))
+        g.append(f)
+      }
+    } else {
+      g.style.gridTemplateColumns = `90px repeat(${cols.length}, max-content)`
+      g.append(el('div'))
+      for (const c of cols) g.append(el('div', { class: 'colhead' }, short(state.cols, c)))
+      for (const r of rows) {
+        g.append(el('div', { class: 'rowhead' }, short(state.rows, r)))
+        for (const c of cols) g.append(tile(specWith({ [state.rows]: r, [state.cols]: c })))
+      }
+    }
+    main.replaceChildren(g)
+  }
+
+  // ---------- one citizen ----------
+  function single(code) {
+    const spec = Citizen14.decode(code)
+    for (const k of LIST) spec[k] = spec[k] || []
+    const why = C.check(spec)
+    const big = el('div', { class: 'big' })
+    const svg = C.svg(spec)
+    big.append(svg)
+    let boxes = null
+    const toggle = el('button', {}, 'part boxes')
+    toggle.addEventListener('click', () => {
+      if (boxes) { boxes.remove(); boxes = null; toggle.classList.remove('on'); return }
+      // the box of every part, as the layout placed it (turned ones turned too)
+      boxes = document.createElementNS(NS, 'g')
+      const sw = svg.viewBox.baseVal.width / 300
+      const colors = ['#ff6b6b', '#ffd93d', '#6bcBff', '#c77dff', '#ff9f43', '#4dd4ac']
+      C.layout(spec).forEach((p, i) => {
+        const g = document.createElementNS(NS, 'g')
+        if (p.rotate) g.setAttribute('transform', `rotate(${p.rotate.a} ${p.rotate.cx} ${p.rotate.cy})`)
+        const col = colors[i % colors.length]
+        const r = document.createElementNS(NS, 'rect')
+        Object.entries({ x: p.x, y: p.y, width: p.w, height: p.h, fill: 'none', stroke: col, 'stroke-width': sw, 'stroke-dasharray': `${sw * 4} ${sw * 3}` })
+          .forEach(([k, v]) => r.setAttribute(k, v))
+        const t = document.createElementNS(NS, 'text')
+        Object.entries({ x: p.x + sw * 2, y: p.y + sw * 10, fill: col, 'font-size': sw * 9, 'font-family': 'monospace' })
+          .forEach(([k, v]) => t.setAttribute(k, v))
+        t.textContent = p.name
+        g.append(r, t); boxes.append(g)
+      })
+      svg.append(boxes); toggle.classList.add('on')
+    })
+    const copy = el('button', {}, 'copy code')
+    copy.addEventListener('click', () => navigator.clipboard?.writeText(code).catch(() => {}))
+    const link = el('button', {}, 'copy link')
+    link.addEventListener('click', () => navigator.clipboard?.writeText(location.href).catch(() => {}))
+    const back = el('button', {}, '← back to the grid')
+    back.addEventListener('click', () => { zoom = null; save(); render() })
+    const table = el('table')
+    for (const kind of KINDS) {
+      const v = [].concat(spec[kind] || [])
+      table.append(el('tr', {}, el('td', {}, LABEL[kind]), el('td', {}, v.length ? v.join(', ') : '-')))
+    }
+    const info = el('div', {}, el('code', {}, code), el('div', { class: 'tools' }, back, toggle, copy, link), table)
+    if (why.length) info.append(el('div', { class: 'why' }, `random would not make this: ${why.join('; ')}`))
+    main.replaceChildren(el('div', { class: 'zoom' }, big, info))
+  }
+
+  function render() { zoom ? single(zoom) : grid() }
+  render()
+})()
+</script>
+</body>
+</html>
