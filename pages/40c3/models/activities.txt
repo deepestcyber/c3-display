@@ -1,0 +1,63 @@
+# What a model citizen does at 40C3: one sentence per line, picked at random.
+#
+# Pronouns: [they] [them] [their] [theirs] [themself], capitalised at the start of a
+# sentence: [They] [Them] [Their] [Theirs] [Themself]. They are replaced with the citizen's
+# pronouns (she/her, he/him, they/them, xe/xem, ze/hir).
+#
+# Verbs that change with the pronoun: {plural|singular}, e.g. "[they] {try|tries}" gives
+# "they try", "she tries", "xe tries". They/them takes the first form, all others the second.
+#
+# Lines starting with # and empty lines are ignored.
+[They] {try|tries} to watch every talk at 40C3.
+[They] got here with [their] friends and {do|does} not know what to expect.
+[They] only {hang|hangs} out at [their] assembly.
+[They] arrived too late and sleep through most of congress.
+[They] {are|is} high on Mate and will not sleep for four days.
+Dancing in the lounge is all [they] {are|is} here for.
+[They] {are|is} with the CERT and will take care of you.
+[They] did [their] first Engel shift today, and [they] loved it.
+[They] will deliver a talk this year, and [they] {are|is} extremely nervous about it.
+[They] {were|was} unable to get a ticket this year, but somehow [they] {are|is} still here.
+40C3 is [their] 40th congress, and [they] {let|lets} everyone know about it.
+[They] {have|has} been visiting c3 for years; today [they] joined the CCC.
+[They] did not know what to expect, but [they] {are|is} having a great time.
+[They] have been delivering Chaos Post cards for hours now.
+Chaos Post gave [them] a really difficult to deliver post card, but [they] {are|is} determined to finish it.
+[They] {are|is} not too old for Kidspace, why would you say such a thing?
+[They] just found a significant other at 40C3.
+[They] are part of the orga, and [they] did not have any time to just hang out.
+[They] did just see the most amazing talk, and [they] {are|is} still thinking about it.
+[They] lost [their] friends after a talk, but [they] {do|does} not care because there is so much to do.
+[They] drank so much Mate and really need to pee.
+[They] just found out about Tschunk.
+[They] {are|is} a bit overwhelmed by the lights and [they] take it easy now for a bit.
+[They] had so many projects started, but did not finish any in time for congress.
+[They] will definitely submit a talk next year.
+Until this year, [they] only ever visited Camp. [They] finally made it to c3.
+[They] are still looking for just the perfect sticker.
+[They] really {dig|digs} the vibes at 40C3.
+[They] came alone this year, but [they] {are|is} having a great time meeting new people.
+[They] {are|is} leaving for now, to get some cheap food outside, but [they] will be back in a bit.
+[They] just found the most amazing thing hidden by someone. Can you find it?
+[They] only wanted to ask a quick question, and now [they] {have|has} been in a conversation for two hours.
+[They] just used a soldering iron for the first time in [their] life.
+[They] did not know that computers could do all that.
+[They] just came from a political talk, and [they] {are|is} now furious about the government.
+[They] just switched from X to Mastodon! #didit
+[They] thought [they] knew about cryptography, but then [they] went to a talk.
+[They] forgot to eat for the whole day, and now [they] wonder why [they] feel so dizzy.
+This year, [they] finally remembered in time to get a DECT phone.
+[They] do not want to leave, yet, but [they] {are|is} so tired.
+[They] made 42 different stickers and {drop|drops} them in all sticker exchange boxes.
+[They] always {get|gets} lost in yet another hall.
+[They] wanted to go to 8 talks today and missed them all.
+[They] really {miss|misses} the CCH.
+[They] {are|is} wearing more LEDs than anyone else.
+[They] {are|is} late for an Engel shift and [they] {feel|feels} terrible about it.
+[They] just spent the last 3 hours with strangers on a jigsaw puzzle.
+There is an art installation by [them] at Congress this year.
+[They] {were|was} introduced to Congress by [their] kid, and now [they] never {miss|misses} it.
+It's [their] first year bringing [their] kids, and [they] experience Congress in a new way.
+Today [they] learned that Furries are a thing.
+[They] found a hidden party at Congress today, and [they] {are|is} still flabbergasted.
+[They] {spend|spends} most of [their] time walking through the assemblies.
