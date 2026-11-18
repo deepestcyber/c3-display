@@ -53,6 +53,8 @@
     // ---------- placement ----------
     // Heads, all as shares of the head's own width and height:
     //   x: the middle of the face; eyes, nose, mouth: the height of each feature's middle;
+    //   eyesX, noseX, mouthX: a feature moved right from the face's middle by this share of
+    //   the head width (left if negative), with the deco on its line;
     //   scale: features smaller (or larger) on this head; top: where hats and hair sit (the
     //   head's top at its middle is measured; this moves it down, e.g. between ears);
     //   neck: where the body's top meets the head; noMouth: the head has its own (a mouth
@@ -72,7 +74,10 @@
             mouth: 0.76,
             top: 0.05,
             hair: ['Hair_Pony', 'Hair_PonySmall', 'Hair_Pot', 'Hair_PotSmall', 'Hair_Punk'], // no long hair
-            hatOn: {Hat_Beanie: {sink: 0.2, size: 1, x: 0, tilt: 2}},
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: 1, x: 0, tilt: 2},
+                Hat_Cap: {sink: 0.2},
+            },
             hairOn: {
                 Hair_Pony: {sink: .4, size: 1, x: -0},
                 Hair_PonySmall: {sink: .3, size: .5, x: -0},
@@ -87,7 +92,7 @@
             }
         },
         Head_Creature: {
-            x: 0.56, eyes: 0.30, nose: 0.52, mouth: 0.72, scale: 0.72, noMouth: true, neck: 0.80,
+            x: 0.56, eyes: 0.30, nose: 0.52, mouth: 0.72, scale: 0.72, noMouth: true, neck: 0.80, noseX: -.3,
             hatOn: {Hat_Beanie: {sink: 0, size: 1, x: 0, tilt: 3}},
             hairOn: {
                 Hair_Long: {sink: 0.05, size: 1.2},
@@ -99,8 +104,11 @@
             }
         },
         Head_Knight: {
-            eyes: 0.43, nose: 0.60, mouth: 0.76, scale: 0.6, neck: 0.95,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .72, x: 0.04, tilt: 10}},
+            eyes: 0.43, nose: 0.60, mouth: 0.73, scale: 0.6, neck: 0.95, mouthX: -0.2,
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: .72, x: 0.04, tilt: 10},
+                Hat_Cap: {sink: 0.2, size: 0.8},
+            },
             hairOn: {
                 Hair_Long: {sink: 0.1, size: 1},
                 Hair_Punk: {depth: 0.35, sink: 0.01, size: .75},
@@ -112,7 +120,10 @@
         }, // the mane behind the helmet
         Head_Round0: {
             eyes: 0.40, nose: 0.58, mouth: 0.76,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .9, x: 0.01, tilt: 4}},
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: .9, x: 0.01, tilt: 4},
+                Hat_Cap: {sink: 0.2, size: 1}
+            },
             hairOn: {
                 Hair_Long: {sink: .1, size: 1.1},
                 Hair_Pony: {sink: 0.35, size: 1, x: 0},
@@ -124,7 +135,7 @@
         },
         Head_Round1: {
             eyes: 0.40, nose: 0.60, mouth: 0.78,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: 1.05, x: 0, tilt: 4}},
+            hatOn: {Hat_Beanie: {sink: 0.2, size: 1.05, x: 0, tilt: 4}, Hat_Cap: {sink: 0.1, size: 1}},
             hairOn: {
                 Hair_Long: {sink: .1, size: 1.1},
                 Hair_Pony: {sink: 0.35, size: 1, x: 0},
@@ -137,7 +148,7 @@
         },
         Head_Round2: {
             eyes: 0.40, nose: 0.58, mouth: 0.76,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .9, x: 0, tilt: 3}},
+            hatOn: {Hat_Beanie: {sink: 0.2, size: .9, x: 0, tilt: 3}, Hat_Cap: {sink: 0.1, size: 1}},
             hairOn: {
                 Hair_Long: {sink: 0.1, size: 1.1},
                 Hair_Pony: {sink: 0.35, size: 1, x: 0.05},
@@ -149,7 +160,7 @@
         },
         Head_Skull: {
             x: 0.53, eyes: 0.40, nose: 0.58, mouth: 0.76, neck: 0.88,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .8, x: -.04, tilt: 1}},
+            hatOn: {Hat_Beanie: {sink: 0.2, size: .8, x: -.04, tilt: 1}, Hat_Cap: {sink: 0.1, size: 0.9 }},
             hairOn: {
                 Hair_Long: {x: -.05, sink: 0.1, size: 1},
                 Hair_Pony: {sink: 0.4, size: 1, x: 0, tilt: 15},
@@ -161,7 +172,7 @@
         }, // its right side falls away steeply
         Head_Squared: {
             eyes: 0.40, nose: 0.58, mouth: 0.76,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .85, x: 0, tilt: 2}},
+            hatOn: {Hat_Beanie: {sink: 0.2, size: .85, x: 0, tilt: 2}, Hat_Cap: {sink: 0, size: 1}},
             hairOn: {
                 Hair_Long: {sink: 0.1, size: 1.0},
                 Hair_Pony: {sink: 0.45, size: 1, x: 0.05, tilt: 25},
@@ -175,7 +186,7 @@
         },
         Head_Triangle: {
             eyes: 0.52, nose: 0.66, mouth: 0.78, scale: 0.6, top: 0.12,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .6, x: 0.01, tilt: 4}},
+            hatOn: {Hat_Beanie: {sink: 0.2, size: .6, x: 0.01, tilt: 4}, Hat_Cap: {sink: -0.01, size: 0.3}},
             hairOn: {
                 Hair_Long: {sink: 0.1, size: .8},
                 Hair_Punk: {depth: 0.35, sink: 0.1, size: 1},
@@ -187,8 +198,8 @@
             decoOn: {DecoHead_Horn: {sink: -0.03}, DecoHead_Headset: {size: 0.4}}
         }, // the mane behind the triangle
         Head_Unicorn: {
-            x: 0.50, eyes: 0.38, nose: 0.58, mouth: 0.76, scale: 0.85,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .8, x: 0, tilt: 2}},
+            x: 0.50, eyes: 0.38, nose: 0.58, mouth: 0.76, scale: 0.85, eyesX: -.03, noseX: -.06, mouthX: -.09,
+            hatOn: {Hat_Beanie: {sink: 0.2, size: .8, x: 0, tilt: 2}, Hat_Cap: {sink: 0.18, size: 0.8}},
             hairOn: {
                 Hair_Long: {sink: 0.1, size: 1},
                 Hair_Pony: {sink: 0.35, size: .9, x: 0.0},
@@ -296,6 +307,9 @@
     }
 
     // decos that must not meet: the headset's band is where cat ears or a horn would be
+    // mouths that bring their own nose: no nose part with them
+    const NO_NOSE = ['Mouth7']
+
     const CLASHES = [['DecoHead_Headset', 'DecoHead_Catears'], ['DecoHead_Headset', 'DecoHead_Horn']]
     const clashes = (a, b) => CLASHES.some(([x, y]) => (a === x && b === y) || (a === y && b === x))
 
@@ -491,8 +505,9 @@
             const hatOk = !hair || hairOf(head, hair).hat
             const hat = hatOk && r() < OPTIONAL.hat ? pick(r, PARTS.hat.filter(n => allowed(H, 'hats', n))) || null : null
             const eyes = pick(r, PARTS.eyes)
-            const nose = r() < OPTIONAL.nose ? pick(r, PARTS.nose) : null
+            let nose = r() < OPTIONAL.nose ? pick(r, PARTS.nose) : null
             const mouth = H.noMouth ? null : pick(r, PARTS.mouth)
+            if (NO_NOSE.includes(mouth)) nose = null   // dropped after picking: seeds stay the same
             const body = pick(r, PARTS.body)
             // deco on the head: not on the top with a hat or hair on top; no second mouth cover
             const dh = PARTS.decoHead.filter(n => allowed(H, 'decoHead', n))
@@ -601,14 +616,19 @@
 
             // features, scaled down on some heads about their own middle
             const feature = {}
-            const scaled = (name, cy, layer) => {
+            // the middle of each feature line: the face's middle, moved by `eyesX`, `noseX`,
+            // `mouthX` (shares of the head width)
+            const lineX = on => mid + (H[on + 'X'] || 0) * hw
+            const scaled = (name, cx, cy, layer) => {
                 const p = parts[name], w = p.w * s, h = p.h * s
-                placed.push({name, x: mid - w / 2, y: cy - h / 2, w, h, layer})
-                return {x: mid - w / 2, y: cy - h / 2, w, h}
+                placed.push({name, x: cx - w / 2, y: cy - h / 2, w, h, layer})
+                return {x: cx - w / 2, y: cy - h / 2, w, h}
             }
             for (const kind of ['eyes', 'nose', 'mouth']) {
                 if (!spec[kind] || (kind === 'mouth' && H.noMouth)) continue   // a head with its own mouth
-                feature[kind] = scaled(spec[kind], H[kind] * hh, 3)
+                // a mouth with its own nose (on a head that draws mouths)
+                if (kind === 'nose' && !H.noMouth && NO_NOSE.includes(spec.mouth)) continue
+                feature[kind] = scaled(spec[kind], lineX(kind), H[kind] * hh, 3)
             }
             const lineY = on => H[on] * hh
 
@@ -619,7 +639,7 @@
                     const w = p.w * s * k, h = p.h * s * k
                     placed.push({
                         name,
-                        x: mid - w / 2,
+                        x: lineX(D.on) - w / 2,
                         y: lineY(D.on) + (D.dy || 0) * hh - h / 2,
                         w,
                         h,
