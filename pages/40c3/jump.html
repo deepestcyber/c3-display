@@ -8,14 +8,14 @@
 <script type="application/toml" id="deepsplay-page">
 description = "A random citizen runs and jumps through a random level to the banana."
 details     = """
-A side-scrolling level, new on every load: ground with holes and steps, pits bridged by
-floating platforms, and a few platforms higher up. A random citizen (citizen.js) runs
-through it on its own: it jumps at holes and walls and over the pits from platform to
-platform, until it reaches the banana at the end. Then the page ends (Deepsplay.done());
-shown on its own, a new level starts.
+A side-scrolling level, new on every load: a route of blocks, narrow pillars and floating
+platforms, going up and down, with gaps between them, each one a single jump from the one
+before, some of them long. A random citizen (citizen.js) knows the route: on each surface
+it runs to the edge and jumps with just the speed to land on the next one, until it
+reaches the banana at the end. Then the page ends (Deepsplay.done()); shown on its own, a
+new level starts.
 
-The level is built within the citizen's jump: no hole wider, no step higher than it can
-make. Should it fall anyway, it starts again where it last stood.
+Should it fall anyway, it starts again on the surface it last stood on.
 
 Fixed to the 40C3 theme in its key colours (green on almost black) with
 <html data-theme data-variant>, so ?theme= and ?variant= are ignored.
@@ -26,7 +26,7 @@ uses = ["theme"]
 
 [params.length]
 type        = "int"
-default     = 90
+default     = 140
 min         = 30
 max         = 400
 description = "Length of the level in tiles."
@@ -86,47 +86,57 @@ description = "The same seed gives the same level and citizen."
   const int = (a, b) => a + Math.floor(rand() * (b - a + 1))
 
   // ---------- physics, in tiles and seconds (y upwards) ----------
-  const GRAVITY = 40, JUMP = 15, RUN = 5.5   // apex about 2.8 tiles, a jump about 4 tiles long
-  const PW = 0.7, PH = 1.5                     // the citizen's box
-  const ROWS = 12                              // tiles on screen from top to bottom
+  const GRAVITY = 40, JUMP = 15, RUN = 5.5, VMAX = 6.5   // apex about 2.8 tiles
+  const PW = 0.7, PH = 1.5                                // the citizen's box
+  const ROWS = 12                                         // tiles on screen from top to bottom
+
+  // time from a jump until the feet come down to `dy` above the take-off (on the way down)
+  const airTime = dy => (JUMP + Math.sqrt(Math.max(0, JUMP * JUMP - 2 * GRAVITY * dy))) / GRAVITY
+  // how far the middle of the citizen gets in that time at full speed, with some room to spare
+  const reach = dy => VMAX * airTime(dy) * 0.82
 
   // ---------- the level ----------
-  // ground: a height per column (0: a hole); platforms: { x0, x1, y }, stood on from above only
+  // A route of surfaces, each { x0, x1, y, kind }: ground (a block down to the bottom),
+  // pillar (a narrow block) or platform (floating, stood on from above only). Each one can
+  // be reached from the one before with a single jump; the next one is chosen at random:
+  // higher or lower, near or far, wide or one tile narrow.
+  // `ground` holds the height of every column (0: nothing), for drawing and collisions.
+  const LAND = s => Math.min(1, (s.x1 - s.x0) / 2)   // where on a surface to land, from its start
+  const TAKEOFF = 0.4                                 // how far before its end to jump off
+
   function build(length) {
-    const ground = [], platforms = []
-    let h = 2
-    const run = n => { for (let i = 0; i < n; i++) ground.push(h) }
-    const hole = n => { for (let i = 0; i < n; i++) ground.push(0) }
-    run(6)
-    while (ground.length < length) {
+    const route = [{ x0: 0, x1: 7, y: 2, kind: 'ground' }]
+    while (route[route.length - 1].x1 < length) {
+      const prev = route[route.length - 1]
       const r = rand()
-      if (r < 0.25) {
-        run(int(3, 7))
-      } else if (r < 0.45) {
-        // a step up or down, then room to run
-        h = Math.max(1, Math.min(6, h + (rand() < 0.5 ? int(1, 2) : -int(1, 3))))
-        run(int(3, 6))
-      } else if (r < 0.7) {
-        // a hole the citizen can jump
-        hole(int(1, 3)); run(int(3, 6))
-      } else if (r < 0.88) {
-        // a pit too wide to jump, with a platform in it: off the edge, onto it, off again
-        const x = ground.length, w = int(2, 3), left = int(2, 3), right = int(2, 3)
-        const y = Math.min(7, h + int(0, 1))
-        hole(left + w + right)
-        platforms.push({ x0: x + left, x1: x + left + w, y })
-        run(int(3, 6))
-      } else {
-        // a platform high up, for show (it may be jumped onto by chance)
-        const x = ground.length, w = int(3, 5)
-        run(w + 2)
-        platforms.push({ x0: x + 1, x1: x + 1 + w, y: h + int(4, 5) })
-      }
+      const kind = r < 0.42 ? 'platform' : r < 0.62 ? 'pillar' : 'ground'
+      const width = kind === 'pillar' ? int(1, 2) : kind === 'platform' ? int(1, 3) : int(3, 7)
+      // up at most 2 (a block's wall must be cleared), down at most 3; within the screen
+      let dy = int(-3, 2)
+      if (prev.y + dy < 1) dy = 1 - prev.y
+      if (prev.y + dy > 8) dy = 8 - prev.y
+      const y = prev.y + dy
+      // the gap: as wide as the jump allows (centre to centre), at least one tile
+      const next = { x0: 0, x1: width, y, kind }
+      const most = Math.floor(reach(dy) - LAND(next) - TAKEOFF)
+      const gap = Math.max(1, int(Math.max(1, most - 2), Math.max(1, most)))
+      next.x0 = prev.x1 + gap; next.x1 = next.x0 + width
+      route.push(next)
     }
-    run(8)
-    const end = ground.length - 4
-    const banana = { x: end + 0.5, y: ground[end] + 1.2 }
-    return { ground, platforms, banana }
+    // the goal: a wide ground with the banana near its end
+    const prev = route[route.length - 1]
+    const goal = { x0: 0, x1: 0, y: Math.max(1, Math.min(6, prev.y)), kind: 'ground' }
+    goal.x0 = prev.x1 + Math.max(1, Math.min(2, Math.floor(reach(goal.y - prev.y) - 1 - TAKEOFF)))
+    goal.x1 = goal.x0 + 9
+    route.push(goal)
+
+    const ground = new Array(goal.x1).fill(0), platforms = []
+    for (const s of route) {
+      if (s.kind === 'platform') platforms.push(s)
+      else for (let x = s.x0; x < s.x1; x++) ground[x] = s.y
+    }
+    const banana = { x: goal.x1 - 3.5, y: goal.y + 1.2 }
+    return { ground, platforms, route, banana }
   }
 
   // ---------- the run ----------
@@ -139,7 +149,7 @@ description = "The same seed gives the same level and citizen."
   }
 
   const groundAt = x => level.ground[Math.floor(x)] ?? 0
-  // the highest thing to stand on below `y` around x (column tops, platforms), or -Infinity
+  // the highest thing to stand on at or below `y` around x (block tops, platforms)
   function floorBelow(x, y) {
     let best = -Infinity
     for (const px of [x - PW / 2 + 0.01, x + PW / 2 - 0.01]) {
@@ -156,34 +166,37 @@ description = "The same seed gives the same level and citizen."
     level = build(P.length)
     const spec = C.random(Math.floor(rand() * 2 ** 32))
     sprite = await Citizen.image(C.svg(spec, { padding: 0 }))
-    me = { x: 2, y: level.ground[2], vx: 0, vy: 0, ground: true, safe: { x: 2, y: level.ground[2] }, bob: 0 }
-    camX = 0; state = 'run'; clock = 0
+    const s0 = level.route[0]
+    me = { x: 2, y: s0.y, vx: 0, vy: 0, ground: true, at: 0, safe: 0, bob: 0 }
+    camX = 0; state = 'run'; clock = 0; sparkles = []
     won.classList.remove('show')
   }
 
-  // the player: run right; jump when the floor ahead is a hole, a deep drop or a wall
-  function decide() {
-    if (!me.ground) return false
-    const here = me.y
-    const look = me.x + PW / 2 + 0.35
-    const g = groundAt(look)
-    const onPlatform = level.platforms.find(p => Math.abs(p.y - here) < 0.01 && me.x + PW / 2 > p.x0 && me.x - PW / 2 < p.x1)
-    if (g > here + 0.01) return true                       // a wall ahead
-    if (g === 0) {
-      // a hole ahead, unless a platform at the same height carries on
-      const carry = level.platforms.some(p => look >= p.x0 && look <= p.x1 && Math.abs(p.y - here) < 0.01)
-      return !carry
-    }
-    if (onPlatform && look > onPlatform.x1 && g < here - 2.5) return true   // a deep drop off a platform
-    return false
+  // the surface of the route the citizen stands on, or -1
+  function standingOn() {
+    return level.route.findIndex(s => Math.abs(s.y - me.y) < 0.01 && me.x + PW / 2 > s.x0 && me.x - PW / 2 < s.x1)
+  }
+
+  // the player knows the route: on a surface, it runs to its take-off point and jumps with
+  // just the speed that lands it on the next one
+  function decide(dt) {
+    const i = standingOn()
+    if (i < 0) { me.vx = RUN * 0.6; return }   // somewhere off the route: walk on and see
+    me.at = i; me.safe = i
+    const s = level.route[i], next = level.route[i + 1]
+    if (!next) { me.vx = RUN; return }   // the goal: run to the banana
+    const take = s.x1 - TAKEOFF, land = next.x0 + LAND(next)
+    if (me.x + RUN * dt < take) { me.vx = RUN; return }
+    const t = airTime(next.y - s.y)
+    me.vx = Math.max(1.5, Math.min(VMAX, (land - me.x) / t))
+    me.vy = JUMP; me.ground = false
   }
 
   function step(dt) {
     if (state !== 'run') return
-    me.vx = RUN
-    if (decide()) { me.vy = JUMP; me.ground = false }
+    if (me.ground) decide(dt)
 
-    // sideways, stopped by walls (columns higher than the feet)
+    // sideways, stopped by blocks higher than the feet
     const nx = me.x + me.vx * dt
     const front = nx + PW / 2
     if (groundAt(front) > me.y + 0.05) me.x = Math.floor(front) - PW / 2 - 0.001
@@ -198,10 +211,12 @@ description = "The same seed gives the same level and citizen."
       const f = floorBelow(me.x, prevY)
       if (f > -Infinity && me.y <= f) { me.y = f; me.vy = 0; me.ground = true }
     }
-    if (me.ground && groundAt(me.x) === me.y) me.safe = { x: me.x, y: me.y }
 
-    // fallen: back to where it last stood
-    if (me.y < -3) { me.x = me.safe.x; me.y = me.safe.y; me.vy = 0 }
+    // fallen: back onto the last surface it stood on
+    if (me.y < -3) {
+      const s = level.route[me.safe]
+      me.x = s.x0 + LAND(s); me.y = s.y; me.vy = 0; me.vx = 0
+    }
 
     // the banana
     const b = level.banana
@@ -209,8 +224,79 @@ description = "The same seed gives the same level and citizen."
     me.bob += dt * (me.ground ? 14 : 0)
   }
 
+  // the banana goes in a burst of yellow sparkles: a flash, a ring, and sparkles flying out,
+  // falling slowly and twinkling as they fade
+  let sparkles = []
+  const SPARKLE = ['#FAB93E', '#ffd75e', '#fff1b0', '#ffffff', '#F28931']
+  function burst(x, y) {
+    level.banana.taken = clock
+    for (let i = 0; i < 140; i++) {
+      const a = rand() * Math.PI * 2, v = 2 + rand() ** 0.6 * 9
+      sparkles.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2,
+        life: 0.9 + rand() * 1.4, age: 0, size: 0.12 + rand() * 0.28,
+        color: SPARKLE[Math.floor(rand() * SPARKLE.length)], spin: rand() * 6, twinkle: 8 + rand() * 10,
+      })
+    }
+  }
+  function moveSparkles(dt) {
+    for (const p of sparkles) {
+      p.age += dt
+      p.vx *= Math.exp(-dt * 1.8); p.vy = p.vy * Math.exp(-dt * 1.8) - 4 * dt
+      p.x += p.vx * dt; p.y += p.vy * dt
+    }
+    sparkles = sparkles.filter(p => p.age < p.life)
+  }
+  // a four-pointed star with its glow, drawn once per colour into a small picture: blurring
+  // every sparkle on every frame is too slow, stamping the picture is cheap
+  const STAR = 64
+  const starPics = Object.fromEntries(SPARKLE.map(color => {
+    const pic = document.createElement('canvas'), g = pic.getContext('2d')
+    pic.width = pic.height = STAR
+    const m = STAR / 2, r = STAR * 0.3
+    g.fillStyle = color; g.shadowColor = color; g.shadowBlur = STAR * 0.12
+    g.beginPath()
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, rr = i % 2 ? r * 0.28 : r
+      g.lineTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr)
+    }
+    g.closePath(); g.fill()
+    return [color, pic]
+  }))
+  function star(pic, x, y, r) {
+    const d = r / 0.3   // the picture is a bit larger than the star, for the glow
+    c.drawImage(pic, x - d / 2, y - d / 2, d, d)
+  }
+  function drawSparkles() {
+    const b = level.banana
+    if (b.taken != null) {
+      // the flash and the ring, in the first half second
+      const f = (clock - b.taken) / 0.5
+      if (f < 1) {
+        const bx = sx(b.x), by = sy(b.y)
+        c.save()
+        c.globalAlpha = (1 - f) * 0.8
+        const g = c.createRadialGradient(bx, by, 0, bx, by, T * (1 + f * 3))
+        g.addColorStop(0, '#fffbe0'); g.addColorStop(0.3, 'rgba(250,185,62,0.8)'); g.addColorStop(1, 'rgba(250,185,62,0)')
+        c.fillStyle = g; c.beginPath(); c.arc(bx, by, T * (1 + f * 3), 0, 7); c.fill()
+        c.globalAlpha = 1 - f; c.strokeStyle = '#FAB93E'; c.lineWidth = T * 0.12 * (1 - f)
+        c.beginPath(); c.arc(bx, by, T * (0.5 + f * 4), 0, 7); c.stroke()
+        c.restore()
+      }
+    }
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    for (const p of sparkles) {
+      const fade = 1 - p.age / p.life
+      c.globalAlpha = Math.max(0, fade) * (0.55 + 0.45 * Math.sin(p.age * p.twinkle + p.spin))
+      star(starPics[p.color], sx(p.x), sy(p.y), p.size * T * (0.6 + 0.4 * fade))
+    }
+    c.restore()
+  }
+
   async function finish() {
     state = 'won'
+    burst(level.banana.x, level.banana.y)
     won.classList.add('show')
     await new Promise(r => setTimeout(r, 2500))
     if (Deepsplay.done) Deepsplay.done()
@@ -274,7 +360,16 @@ description = "The same seed gives the same level and citizen."
       c.fillStyle = DEEP
       c.fillRect(sx(p.x0), sy(p.y - 1) - T + T * 0.35, (p.x1 - p.x0) * T, T * 0.25)
     }
-    banana(level.banana.x, level.banana.y, t)
+    // the banana: until taken, then it swells and fades in its flash
+    const tb = level.banana.taken
+    if (tb == null) banana(level.banana.x, level.banana.y, t)
+    else if (clock - tb < 0.25) {
+      const f = (clock - tb) / 0.25
+      c.save(); c.globalAlpha = 1 - f
+      c.translate(sx(level.banana.x), sy(level.banana.y)); c.scale(1 + f, 1 + f); c.translate(-sx(level.banana.x), -sy(level.banana.y))
+      banana(level.banana.x, level.banana.y, t)
+      c.restore()
+    }
 
     // the citizen: its picture a bit larger than its box, feet on the floor, bobbing when running
     if (sprite) {
@@ -286,6 +381,8 @@ description = "The same seed gives the same level and citizen."
       c.drawImage(sprite, -size / 2, -size, size, size)
       c.restore()
     }
+
+    drawSparkles()
 
     // how far it is to the banana
     c.fillStyle = INK; c.globalAlpha = 0.5
@@ -300,6 +397,7 @@ description = "The same seed gives the same level and citizen."
     if (level) {
       const n = Math.ceil(dt / 0.005)
       for (let i = 0; i < n; i++) step(dt / n)
+      moveSparkles(dt)
       // the camera keeps the citizen at a third of the screen, within the level
       const want = me.x - W / T / 3
       camX += (Math.max(0, Math.min(level.ground.length - W / T, want)) - camX) * Math.min(1, dt * 6)
