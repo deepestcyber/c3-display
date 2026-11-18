@@ -11,7 +11,7 @@
 [They] {commit|commits} to GitHub at least once a day.
 At home, [they] {like|likes} building stuff from wood.
 [They] {are|is} extremely into early Eastern Europe science fiction.
-[They] always wanted to be a scientist, and now they study at university.
+[They] always wanted to be a scientist, and now [they] {study|studies} at university.
 [They] {dream|dreams} of becoming an astronaut.
 [They] never liked computers, but what can you do?
 [They] {have|has} a huge collection of vintage computers at home.
@@ -24,7 +24,7 @@ When programming, [they] {prefer|prefers} to code assembly.
 [Their] personal mission is to bring the chaos into the computer.
 [Their] favourite place for hacking is on a boat in the middle of the sea.
 [They] {spend|spends} a lot of [their] free time in the local library.
-[They] travel around the world, from one hackerspace to another, and [they] {are|is} always looking for new ones.
+[They] {travel|travels} around the world, from one hackerspace to another, and [they] {are|is} always looking for new ones.
 [They] {were|was} one of the founders of the first hackerspace in [their] city.
 [They] {sign|signs} all [their] E-Mails with PGP.
 [They] {are|is} politically involved on a municipal level.
@@ -38,3 +38,14 @@ Solving mathematical problems is [their] hobby.
 [They] {read|reads} at least one book a week.
 [Their] passion is cooking, and [they] {are|is} so good at it.
 [They] can make the sound of a connecting modem with [their] mouth.
+[Their] home is fully automated, down to the last window blind.
+[They] {have|has} [their] home decorated with all the LEDs.
+[They] never found a craft [they] {were|was} not interested in.
+[They] can recite the first 100 digits of pi from memory.
+[They] always thought that e was a cooler number than pi.
+[They] {print|prints} out the Internet, one page at a time.
+[They] can tell the value of a resistor just by looking at its rings.
+[They] {have|has} a virtual pet cat that [they] programmed [them]self.
+[They] {love|loves} to travel by train all through the continent.
+[They] {were|was} a gamer back in the days, but who has time for that now?
+[They] {use|uses} the weirdest Linux distribution that you have never heard of.

@@ -54,7 +54,7 @@ duration = "20s"   # one cycle: float, gather, the big heart beating
 path = "pong.html"
 
 [[page]]
-path = "blockfall.html"
+path = "blockfall.html?tempo=0.5"
 
 [[page]]
 path = "40c3/memory.html?done=true"
@@ -63,6 +63,9 @@ duration = "2m"   # at most; ends when all pairs are found
 [[page]]
 path = "40c3/maze.html"
 duration = "2m"   # at most; ends when the citizen finds the exit
+
+[[page]]
+path = "40c3/excellent.html"
 
 [[page]]
 path = "argos.html"

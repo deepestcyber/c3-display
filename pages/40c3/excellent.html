@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="40c3" data-variant="key">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Be excellent</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "The rainbow cat of the 40C3 style guide 1.4, its stripes running over it: be excellent to each other."
+details     = """
+The big cat from the style guide 1.4 (Assets/Citizens/bigcat.svg), filled with stripes in
+the guide's colours 4, 6, 7, 0 and 1 as on its colour page, that run down over the cat
+without end. Below it "be excellent to each other" in Jersey 10.
+
+The cat's silhouette is a mask over the stripes, so its eyes, nose and legs, cut out of
+it, show the dark ground as in the guide.
+
+Fixed to the 40C3 theme in its key colours with <html data-theme data-variant>; the
+stripes use the guide's own colours.
+"""
+author      = "kratenko"
+credits     = "Cat and colours from the 40C3 style guide 1.4 (CC0)"
+uses = ["theme"]
+
+[params.speed]
+type        = "duration"
+default     = "6s"
+min         = "500ms"
+description = "Time for the stripes to run once over the whole cat."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../theme/theme.js"></script>
+<style>
+  :root {
+    /* the guide's colours 4, 6, 7, 0, 1 (sRGB, 1.4), top to bottom as on its colour page */
+    --stripes: repeating-linear-gradient(to bottom,
+      #EB5D9D 0 20%, #F28931 20% 40%, #FAB93E 40% 60%, #75B54B 60% 80%, #13AEA3 80% 100%);
+    --cat-h: 62vh;
+  }
+  body { background: #031202; overflow: hidden; }
+  .scene {
+    position: fixed; inset: var(--field-margin);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh;
+  }
+  /* the cat: stripes in a box of the cat's shape, masked by its silhouette */
+  .cat {
+    height: var(--cat-h); aspect-ratio: 173.47 / 200.22;
+    background: var(--stripes);
+    /* one run of all five stripes is the cat's height; it moves down by that, then repeats */
+    background-size: 100% var(--cat-h);
+    -webkit-mask: url(../guides/40c3-1.4/Assets/Citizens/bigcat.svg) center / contain no-repeat;
+    mask: url(../guides/40c3-1.4/Assets/Citizens/bigcat.svg) center / contain no-repeat;
+    animation: run var(--speed, 6s) linear infinite;
+  }
+  @keyframes run { from { background-position: 0 0; } to { background-position: 0 var(--cat-h); } }
+  .words {
+    margin: 0; text-align: center;
+    font-family: var(--font-display); font-size: 10vmin; line-height: 1; color: #DFEED5;
+    letter-spacing: 0.02em;
+  }
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="cat" role="img" aria-label="a cat in rainbow stripes"></div>
+  <p class="words">be excellent to each other</p>
+</div>
+<script>
+  document.documentElement.style.setProperty('--speed', `${Deepsplay.params().speed}ms`)
+</script>
+</body>
+</html>

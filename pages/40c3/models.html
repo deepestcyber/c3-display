@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-theme="40c3" data-variant="key">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Another model citizen</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "Another model citizen: a random citizen with a name, pronouns and a few words about them."
+details     = """
+A random citizen (citizen.js) with a random name from models/names.txt and random pronouns:
+she/her, he/him, they/them and none listed equally often (then no tag is shown and the
+text uses they/them), xe/xem and ze/hir much less often. Below, what they do at 40C3 (a line from
+models/activities.txt) and a bit about them (models/backgrounds.txt), in their pronouns.
+
+The text files can be extended without touching the page: one sentence per line, with
+[they] [them] [their] [theirs] [themself] (capitalised at the start of a sentence) and
+verbs as {plural|singular}; see the head of activities.txt.
+
+Fixed to the 40C3 theme in its key colours (green on almost black) with
+<html data-theme data-variant>, so ?theme= and ?variant= are ignored.
+"""
+author      = "kratenko"
+credits     = "Citizen creator parts from the 40C3 style guide"
+uses = ["theme"]
+
+[params.seed]
+type        = "int"
+description = "The same seed gives the same citizen, name, pronouns and text."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../theme/theme.js"></script>
+<script src="citizen.js"></script>
+<style>
+  .card {
+    position: fixed; inset: var(--field-margin);
+    display: grid; grid-template-columns: minmax(0, 46vh) minmax(0, 1fr); gap: 5vmin;
+    align-items: center; align-content: center;
+  }
+  .title {
+    grid-column: 1 / -1; margin: 0; font-family: var(--font-display); font-weight: 400;
+    font-size: 7vmin; color: var(--accent); text-shadow: 0 0 1.2vmin var(--glow);
+  }
+  .portrait { border: 0.4vmin solid var(--accent); aspect-ratio: 1; }
+  .portrait svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 1vmin var(--glow)); }
+  .who { display: flex; flex-direction: column; gap: 2.4vmin; min-width: 0; }
+  .name { margin: 0; font-family: var(--font-display); font-size: 9vmin; line-height: 1; color: var(--ink); overflow-wrap: anywhere; }
+  .pronouns[hidden] { display: none; }
+  .pronouns {
+    align-self: start; font-family: var(--font-ui); font-weight: 700; font-size: 3vmin;
+    color: var(--bg); background: var(--accent); padding: 0.3vmin 1.2vmin;
+  }
+  .about { margin: 0; font-family: var(--font-ui); font-size: 3.4vmin; line-height: 1.35; color: var(--ink-soft); }
+  .label { font-family: var(--font-ui); font-weight: 700; font-size: 2.6vmin; color: var(--accent);
+           text-decoration: underline; text-underline-offset: 0.2em; }
+  @media (orientation: portrait) {
+    .card { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    .portrait { width: 60vw; }
+    .pronouns { align-self: center; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1 class="title">another model citizen</h1>
+  <div class="portrait" id="portrait"></div>
+  <div class="who">
+    <p class="name" id="name"></p>
+    <span class="pronouns" id="pronouns"></span>
+    <div class="label">at 40C3</div>
+    <p class="about" id="activity"></p>
+    <div class="label">otherwise</div>
+    <p class="about" id="background"></p>
+  </div>
+</div>
+<script>
+(async () => {
+  'use strict'
+  const P = Deepsplay.params()
+  await Theme.ready
+
+  // a seeded random source, so ?seed= shows the same model again
+  let a = (P.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0
+  const rand = () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const pick = list => list[Math.floor(rand() * list.length)]
+  const weighted = list => {
+    let u = rand() * list.reduce((s, x) => s + x.weight, 0)
+    for (const x of list) if ((u -= x.weight) < 0) return x
+    return list[list.length - 1]
+  }
+
+  // pronoun sets: what is shown, the five forms, and whether verbs take the plural
+  const PRONOUNS = [
+    { label: 'she/her', weight: 1, they: 'she', them: 'her', their: 'her', theirs: 'hers', themself: 'herself' },
+    { label: 'he/him', weight: 1, they: 'he', them: 'him', their: 'his', theirs: 'his', themself: 'himself' },
+    { label: 'they/them', weight: 1, plural: true, they: 'they', them: 'them', their: 'their', theirs: 'theirs', themself: 'themself' },
+    // none listed: no tag shown, the text uses they/them
+    { label: '', weight: 1, plural: true, they: 'they', them: 'them', their: 'their', theirs: 'theirs', themself: 'themself' },
+    { label: 'xe/xem', weight: 0.15, they: 'xe', them: 'xem', their: 'xyr', theirs: 'xyrs', themself: 'xemself' },
+    { label: 'ze/hir', weight: 0.15, they: 'ze', them: 'hir', their: 'hir', theirs: 'hirs', themself: 'hirself' },
+  ]
+
+  // a text file: one entry per line, without comments and empty lines
+  const lines = async file => {
+    const res = await fetch(file)
+    if (!res.ok) return []
+    return (await res.text()).split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'))
+  }
+
+  // [they] etc. in the pronoun set, capitalised as written; {plural|singular} by the set
+  const fill = (text, p) => text
+    .replace(/\[(they|them|their|theirs|themself)\]/gi, (m, w) => {
+      const word = p[w.toLowerCase()]
+      return w[0] === w[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word
+    })
+    .replace(/\{([^|}]*)\|([^}]*)\}/g, (m, plural, singular) => p.plural ? plural : singular)
+
+  const [names, activities, backgrounds, C] = await Promise.all([
+    lines('models/names.txt'), lines('models/activities.txt'), lines('models/backgrounds.txt'), Citizen.load(),
+  ])
+
+  // always in this order, so a seed gives the same model (as long as the files stay as they are)
+  const spec = C.random(Math.floor(rand() * 2 ** 32))
+  const name = pick(names) || 'citizen'
+  const p = weighted(PRONOUNS)
+  const activity = activities.length ? fill(pick(activities), p) : ''
+  const background = backgrounds.length ? fill(pick(backgrounds), p) : ''
+
+  document.getElementById('portrait').append(C.svg(spec))
+  document.getElementById('name').textContent = name
+  const tag = document.getElementById('pronouns')
+  tag.textContent = p.label
+  tag.hidden = !p.label
+  document.getElementById('activity').textContent = activity
+  document.getElementById('background').textContent = background
+})()
+</script>
+</body>
+</html>
