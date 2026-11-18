@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en" data-theme="40c3" data-variant="key">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banana run</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "A random citizen runs and jumps through a random level to the banana."
+details     = """
+A side-scrolling level, new on every load: ground with holes and steps, pits bridged by
+floating platforms, and a few platforms higher up. A random citizen (citizen.js) runs
+through it on its own: it jumps at holes and walls and over the pits from platform to
+platform, until it reaches the banana at the end. Then the page ends (Deepsplay.done());
+shown on its own, a new level starts.
+
+The level is built within the citizen's jump: no hole wider, no step higher than it can
+make. Should it fall anyway, it starts again where it last stood.
+
+Fixed to the 40C3 theme in its key colours (green on almost black) with
+<html data-theme data-variant>, so ?theme= and ?variant= are ignored.
+"""
+author      = "kratenko"
+credits     = "Citizen creator parts from the 40C3 style guide"
+uses = ["theme"]
+
+[params.length]
+type        = "int"
+default     = 90
+min         = 30
+max         = 400
+description = "Length of the level in tiles."
+
+[params.speed]
+type        = "number"
+default     = 1
+min         = 0.3
+max         = 3
+description = "How fast the citizen runs (and everything else moves)."
+
+[params.seed]
+type        = "int"
+description = "The same seed gives the same level and citizen."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../theme/theme.js"></script>
+<script src="citizen.js"></script>
+<style>
+  body { background: var(--bg); overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .won {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-size: 14vmin; color: #FAB93E;
+    text-shadow: 0 0 3vmin rgba(250, 185, 62, 0.6), 0 0 1vmin var(--bg);
+    opacity: 0; transition: opacity 0.5s; pointer-events: none;
+  }
+  .won.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="won" id="won">BANANA!</div>
+<script>
+(async () => {
+  'use strict'
+  const P = Deepsplay.params()
+  await Theme.ready
+  const C = await Citizen.load()
+  const cv = document.getElementById('c'), c = cv.getContext('2d')
+  const won = document.getElementById('won')
+  const css = getComputedStyle(document.documentElement)
+  const prop = (n, f) => css.getPropertyValue(n).trim() || f
+  const BG = prop('--bg', '#001300'), ACCENT = prop('--accent', '#75b44b'), DEEP = prop('--accent-deep', '#406c29')
+  const DARK = prop('--accent-dark', '#234316'), INK = prop('--ink', '#ebedf0'), GLOW = prop('--glow', 'rgba(117,180,75,0.5)')
+  const BANANA = '#FAB93E'
+
+  // seeded random, so ?seed= gives the same level and citizen
+  let seed = (P.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) >>> 0
+    let t = seed
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const int = (a, b) => a + Math.floor(rand() * (b - a + 1))
+
+  // ---------- physics, in tiles and seconds (y upwards) ----------
+  const GRAVITY = 40, JUMP = 15, RUN = 5.5   // apex about 2.8 tiles, a jump about 4 tiles long
+  const PW = 0.7, PH = 1.5                     // the citizen's box
+  const ROWS = 12                              // tiles on screen from top to bottom
+
+  // ---------- the level ----------
+  // ground: a height per column (0: a hole); platforms: { x0, x1, y }, stood on from above only
+  function build(length) {
+    const ground = [], platforms = []
+    let h = 2
+    const run = n => { for (let i = 0; i < n; i++) ground.push(h) }
+    const hole = n => { for (let i = 0; i < n; i++) ground.push(0) }
+    run(6)
+    while (ground.length < length) {
+      const r = rand()
+      if (r < 0.25) {
+        run(int(3, 7))
+      } else if (r < 0.45) {
+        // a step up or down, then room to run
+        h = Math.max(1, Math.min(6, h + (rand() < 0.5 ? int(1, 2) : -int(1, 3))))
+        run(int(3, 6))
+      } else if (r < 0.7) {
+        // a hole the citizen can jump
+        hole(int(1, 3)); run(int(3, 6))
+      } else if (r < 0.88) {
+        // a pit too wide to jump, with a platform in it: off the edge, onto it, off again
+        const x = ground.length, w = int(2, 3), left = int(2, 3), right = int(2, 3)
+        const y = Math.min(7, h + int(0, 1))
+        hole(left + w + right)
+        platforms.push({ x0: x + left, x1: x + left + w, y })
+        run(int(3, 6))
+      } else {
+        // a platform high up, for show (it may be jumped onto by chance)
+        const x = ground.length, w = int(3, 5)
+        run(w + 2)
+        platforms.push({ x0: x + 1, x1: x + 1 + w, y: h + int(4, 5) })
+      }
+    }
+    run(8)
+    const end = ground.length - 4
+    const banana = { x: end + 0.5, y: ground[end] + 1.2 }
+    return { ground, platforms, banana }
+  }
+
+  // ---------- the run ----------
+  let W, H, T, level, me, sprite, camX, last = performance.now(), state = 'run', clock = 0
+
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2)
+    W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr
+    T = H / ROWS
+  }
+
+  const groundAt = x => level.ground[Math.floor(x)] ?? 0
+  // the highest thing to stand on below `y` around x (column tops, platforms), or -Infinity
+  function floorBelow(x, y) {
+    let best = -Infinity
+    for (const px of [x - PW / 2 + 0.01, x + PW / 2 - 0.01]) {
+      const g = groundAt(px)
+      if (g > 0 && g <= y + 0.001) best = Math.max(best, g)
+    }
+    for (const p of level.platforms) {
+      if (x + PW / 2 > p.x0 && x - PW / 2 < p.x1 && p.y <= y + 0.001) best = Math.max(best, p.y)
+    }
+    return best
+  }
+
+  async function start() {
+    level = build(P.length)
+    const spec = C.random(Math.floor(rand() * 2 ** 32))
+    sprite = await Citizen.image(C.svg(spec, { padding: 0 }))
+    me = { x: 2, y: level.ground[2], vx: 0, vy: 0, ground: true, safe: { x: 2, y: level.ground[2] }, bob: 0 }
+    camX = 0; state = 'run'; clock = 0
+    won.classList.remove('show')
+  }
+
+  // the player: run right; jump when the floor ahead is a hole, a deep drop or a wall
+  function decide() {
+    if (!me.ground) return false
+    const here = me.y
+    const look = me.x + PW / 2 + 0.35
+    const g = groundAt(look)
+    const onPlatform = level.platforms.find(p => Math.abs(p.y - here) < 0.01 && me.x + PW / 2 > p.x0 && me.x - PW / 2 < p.x1)
+    if (g > here + 0.01) return true                       // a wall ahead
+    if (g === 0) {
+      // a hole ahead, unless a platform at the same height carries on
+      const carry = level.platforms.some(p => look >= p.x0 && look <= p.x1 && Math.abs(p.y - here) < 0.01)
+      return !carry
+    }
+    if (onPlatform && look > onPlatform.x1 && g < here - 2.5) return true   // a deep drop off a platform
+    return false
+  }
+
+  function step(dt) {
+    if (state !== 'run') return
+    me.vx = RUN
+    if (decide()) { me.vy = JUMP; me.ground = false }
+
+    // sideways, stopped by walls (columns higher than the feet)
+    const nx = me.x + me.vx * dt
+    const front = nx + PW / 2
+    if (groundAt(front) > me.y + 0.05) me.x = Math.floor(front) - PW / 2 - 0.001
+    else me.x = nx
+
+    // up and down
+    const prevY = me.y
+    me.vy -= GRAVITY * dt
+    me.y += me.vy * dt
+    me.ground = false
+    if (me.vy <= 0) {
+      const f = floorBelow(me.x, prevY)
+      if (f > -Infinity && me.y <= f) { me.y = f; me.vy = 0; me.ground = true }
+    }
+    if (me.ground && groundAt(me.x) === me.y) me.safe = { x: me.x, y: me.y }
+
+    // fallen: back to where it last stood
+    if (me.y < -3) { me.x = me.safe.x; me.y = me.safe.y; me.vy = 0 }
+
+    // the banana
+    const b = level.banana
+    if (Math.abs(me.x - b.x) < 0.8 && Math.abs(me.y + PH / 2 - b.y) < 1.4) finish()
+    me.bob += dt * (me.ground ? 14 : 0)
+  }
+
+  async function finish() {
+    state = 'won'
+    won.classList.add('show')
+    await new Promise(r => setTimeout(r, 2500))
+    if (Deepsplay.done) Deepsplay.done()
+    // shown on its own: a new level
+    await new Promise(r => setTimeout(r, 1500))
+    await start()
+  }
+
+  // ---------- drawing ----------
+  const sx = x => (x - camX) * T, sy = y => H - (y + 1) * T   // one row of margin at the bottom
+
+  function block(x, y, w, h, top) {
+    c.fillStyle = DEEP; c.fillRect(sx(x), sy(y + h - 1) - T, w * T, h * T)
+    // the grid of the blocks
+    c.strokeStyle = DARK; c.lineWidth = Math.max(1, T * 0.04)
+    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) c.strokeRect(sx(x + j), sy(y + i) - T, T, T)
+    if (top) {
+      c.fillStyle = ACCENT
+      c.fillRect(sx(x), sy(y + h - 1) - T, w * T, T * 0.22)
+    }
+  }
+
+  function banana(x, y, t) {
+    const s = T * 1.1, bx = sx(x), by = sy(y) - Math.sin(t * 3) * T * 0.15
+    c.save()
+    c.translate(bx, by); c.rotate(-0.4 + Math.sin(t * 2) * 0.1)
+    c.shadowColor = BANANA; c.shadowBlur = T * 0.6
+    c.fillStyle = BANANA
+    c.beginPath()
+    c.moveTo(-0.55 * s, -0.25 * s)
+    c.quadraticCurveTo(-0.1 * s, 0.55 * s, 0.6 * s, -0.05 * s)
+    c.quadraticCurveTo(0.05 * s, 0.25 * s, -0.55 * s, -0.25 * s)
+    c.fill()
+    c.shadowBlur = 0
+    c.fillStyle = '#5a3d0e'
+    c.fillRect(-0.62 * s, -0.32 * s, 0.1 * s, 0.1 * s)
+    c.fillRect(0.56 * s, -0.12 * s, 0.08 * s, 0.08 * s)
+    c.restore()
+  }
+
+  function draw(t) {
+    c.fillStyle = BG; c.fillRect(0, 0, W, H)
+    // far dots, moving slower than the level
+    c.fillStyle = ACCENT; c.globalAlpha = 0.18
+    for (let i = 0; i < 60; i++) {
+      const x = ((i * 7.3 - camX * 0.3) % 44 + 44) % 44, y = (i * 3.7) % 9 + 2
+      c.fillRect(x * T * 0.5 * 2, sy(y), T * 0.08, T * 0.08)
+    }
+    c.globalAlpha = 1
+
+    const from = Math.max(0, Math.floor(camX) - 1), to = Math.min(level.ground.length, Math.ceil(camX + W / T) + 1)
+    for (let x = from; x < to; x++) {
+      const g = level.ground[x]
+      if (g > 0) block(x, 0, 1, g, true)
+    }
+    for (const p of level.platforms) {
+      if (p.x1 < from || p.x0 > to) continue
+      c.fillStyle = ACCENT; c.shadowColor = GLOW; c.shadowBlur = T * 0.3
+      c.fillRect(sx(p.x0), sy(p.y - 1) - T, (p.x1 - p.x0) * T, T * 0.35)
+      c.shadowBlur = 0
+      c.fillStyle = DEEP
+      c.fillRect(sx(p.x0), sy(p.y - 1) - T + T * 0.35, (p.x1 - p.x0) * T, T * 0.25)
+    }
+    banana(level.banana.x, level.banana.y, t)
+
+    // the citizen: its picture a bit larger than its box, feet on the floor, bobbing when running
+    if (sprite) {
+      const size = T * 1.9, bob = me.ground ? Math.abs(Math.sin(me.bob)) * T * 0.08 : 0
+      c.save()
+      c.translate(sx(me.x), sy(me.y) - bob)
+      if (!me.ground) c.rotate(Math.max(-0.25, Math.min(0.25, -me.vy * 0.015)))
+      c.shadowColor = GLOW; c.shadowBlur = T * 0.3
+      c.drawImage(sprite, -size / 2, -size, size, size)
+      c.restore()
+    }
+
+    // how far it is to the banana
+    c.fillStyle = INK; c.globalAlpha = 0.5
+    c.font = `${T * 0.4}px ${prop('--font-mono', 'monospace')}`; c.textAlign = 'right'; c.textBaseline = 'top'
+    c.fillText(`banana in ${Math.max(0, Math.round(level.banana.x - me.x))}`, W - T * 0.4, T * 0.3)
+    c.globalAlpha = 1
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000) * P.speed; last = now
+    clock += dt
+    if (level) {
+      const n = Math.ceil(dt / 0.005)
+      for (let i = 0; i < n; i++) step(dt / n)
+      // the camera keeps the citizen at a third of the screen, within the level
+      const want = me.x - W / T / 3
+      camX += (Math.max(0, Math.min(level.ground.length - W / T, want)) - camX) * Math.min(1, dt * 6)
+      draw(clock)
+    }
+    requestAnimationFrame(frame)
+  }
+
+  resize(); addEventListener('resize', resize)
+  await start()
+  requestAnimationFrame(frame)
+})()
+</script>
+</body>
+</html>
