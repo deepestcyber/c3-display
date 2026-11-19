@@ -15,6 +15,10 @@ lower and an upper way of platforms high above it, which meet again further on; 
 gaps a step high up gives a way across in two jumps instead of one. Platforms above the
 ground are just for the look.
 
+Coins (glowing 40C3 logos) lie on the way, some high up, which the citizen hops for; a
+counter shows how many it has. Up to two mate bottles per level make it faster for 5
+seconds, with glowing yellow eyes while they work.
+
 A random citizen (citizen.js) knows the level: on each surface it runs to the edge and
 jumps with just the speed to land on the next one; where the way splits, it picks one at
 random, upper or lower. At the banana at the end the page ends (Deepsplay.done()); shown
@@ -106,6 +110,15 @@ description = "The same seed gives the same level and citizen."
   // `ground` holds the height of every column (0: nothing), for drawing and collisions.
   const LAND = s => Math.min(1, (s.x1 - s.x0) / 2)   // where on a surface to land, from its start
   const TAKEOFF = 0.4                                 // how far before its end to jump off
+
+  // coins high up: this far above the ground, so only a hop reaches them; the hop for them
+  // goes up this fast (its top a bit above what reaches the highest coin) and takes off this
+  // far before the arch's middle, so the citizen is highest right there
+  const HIGH_COIN = 2.7
+  const HOP = Math.sqrt(2 * GRAVITY * (HIGH_COIN - PH + 0.1))
+
+  // the mate power-up: this much faster, for this long
+  const FAST = 1.6, FAST_FOR = 5
 
   // can the middle of the citizen get from (x0, y0) to (x1, y1) with one jump?
   const canJump = (x0, y0, x1, y1) => y1 - y0 <= 2.5 && x1 - x0 > 0 && x1 - x0 <= reach(y1 - y0)
@@ -223,7 +236,36 @@ description = "The same seed gives the same level and citizen."
     }
     platforms.push(...high)
     const banana = { x: goal.x1 - 3.5, y: goal.y + 1.2 }
-    return { ground, platforms, all, high, start: all[0], banana }
+    // coins: in rows a little above the surfaces, where the citizen runs or lands, also on
+    // the upper ways and the high platforms, so some are taken and others left
+    const coins = []
+    for (const q of [...all, ...high]) {
+      if (q === all[0] || q === goal) continue
+      const w = q.x1 - q.x0
+      // on a long ground, sometimes an arch of three coins high up, out of reach without a
+      // jump: the citizen hops for them (`hops`: where the arch's middle is)
+      if (!q.high && q.kind === 'ground' && w >= 6 && rand() < 0.5) {
+        const mid = q.x0 + w / 2
+        for (const [dx, dy] of [[-1, HIGH_COIN - 0.4], [0, HIGH_COIN], [1, HIGH_COIN - 0.4]]) coins.push({ x: mid + dx, y: q.y + dy, phase: rand() * 6, hi: true })
+        q.hops = [mid]
+        continue
+      }
+      if (w < 2 || rand() < 0.35) continue
+      const n = Math.min(5, w - 1), x0 = q.x0 + (w - n) / 2 + 0.5
+      for (let i = 0; i < n; i++) coins.push({ x: x0 + i, y: q.y + 0.9, phase: rand() * 6 })
+    }
+    // up to two mate bottles, on grounds of the way (not where coins hang high), instead of
+    // the coins there
+    const mates = []
+    const spots = all.filter(q => q.kind === 'ground' && q.x1 - q.x0 >= 4 && q !== all[0] && q !== goal && !q.hops)
+    const nMates = rand() < 0.15 ? 0 : rand() < 0.5 ? 1 : 2
+    for (let i = 0; i < nMates && spots.length; i++) {
+      const q = spots.splice(Math.floor(rand() * spots.length), 1)[0]
+      const m = { x: q.x0 + (q.x1 - q.x0) / 2, y: q.y + 0.9 }
+      mates.push(m)
+      for (let k = coins.length - 1; k >= 0; k--) if (Math.abs(coins[k].x - m.x) < 1.2 && Math.abs(coins[k].y - m.y) < 1) coins.splice(k, 1)
+    }
+    return { ground, platforms, all, high, start: all[0], banana, coins, mates }
   }
 
   // ---------- the run ----------
@@ -234,7 +276,7 @@ description = "The same seed gives the same level and citizen."
     W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr
     T = H / ROWS
     // the pictures depend on the tile size: drawn again when needed
-    chunks.clear(); glowCitizen = null; bananaPic = null
+    chunks.clear(); glowCitizen = null; bananaPic = null; coinPic = null; matePic = null
   }
 
   const groundAt = x => level.ground[Math.floor(x)] ?? 0
@@ -254,11 +296,24 @@ description = "The same seed gives the same level and citizen."
   async function start() {
     level = build(P.length)
     const spec = C.random(Math.floor(rand() * 2 ** 32))
-    sprite = await Citizen.image(C.svg(spec, { padding: 0 }))
+    const svg = C.svg(spec, { padding: 0 })
+    sprite = await Citizen.image(svg)
     chunks.clear(); glowCitizen = null
-    me = { x: 2, y: level.start.y, vx: 0, vy: 0, ground: true, safe: level.start, bob: 0 }
+    me = { x: 2, y: level.start.y, vx: 0, vy: 0, ground: true, safe: level.start, bob: 0, coins: 0, got: -9,
+           fastUntil: -1, eyes: eyesOf(spec, svg) }
     camX = 0; state = 'run'; clock = 0; sparkles = []
     won.classList.remove('show')
+  }
+
+  // where the citizen's eyes are in its picture: centres and size as shares of the picture
+  function eyesOf(spec, svg) {
+    const vb = svg.viewBox.baseVal, p = C.layout(spec).find(q => q.name === spec.eyes)
+    const e = p && C.parts[spec.eyes] && C.parts[spec.eyes].eye
+    if (!e) return []
+    return [e.left, e.right].filter(Boolean).map(o => ({
+      fx: (p.x + o.cx * p.w - vb.x) / vb.width, fy: (p.y + o.cy * p.h - vb.y) / vb.height,
+      r: Math.max(o.w * p.w, o.h * p.h) / vb.width,
+    }))
   }
 
   // what the citizen stands on: a surface of the level, or a high platform, or nothing
@@ -271,7 +326,7 @@ description = "The same seed gives the same level and citizen."
   // go only as high as needed, so the citizen (and the scrolling) does not slow down; a jump
   // that needs more gets the full height and the speed to land (up to VMAX).
   function jumpTo(from, next) {
-    const dy = next.y - from.y, solid = next.kind !== 'platform'
+    const run = speed(), dy = next.y - from.y, solid = next.kind !== 'platform'
     const land = next.x0 + LAND(next), dx = land - me.x
     // the upward speed that lands at `land` with sideways speed vx, if it is a good jump:
     // not more than a full jump, coming down onto the target (not reaching it still rising),
@@ -286,28 +341,34 @@ description = "The same seed gives the same level and citizen."
       }
       return vy
     }
-    for (let vx = RUN; vx >= RUN * 0.7; vx -= 0.25) {
+    for (let vx = run; vx >= run * 0.7; vx -= 0.25) {
       const vy = dx > 0 ? fits(vx) : null
       if (vy != null) { me.vx = vx; me.vy = vy; me.ground = false; return }
     }
     // otherwise: a full jump, with just the speed to land there
     const t = airTime(dy)
-    me.vx = Math.max(1.5, Math.min(VMAX, dx / t))
+    me.vx = Math.max(1.5, Math.min(VMAX * run / RUN, dx / t))
     me.vy = JUMP; me.ground = false
   }
+  // running speed: faster while the mate works
+  const speed = () => RUN * (clock < me.fastUntil ? FAST : 1)
 
   // the player knows the level: on a surface it runs to its edge and goes on to the next
   // one; where the way splits, it picks one of them at random (once per fork and level)
   function decide(dt) {
-    const s = standingOn()
-    if (!s) { me.vx = RUN * 0.6; return }          // somewhere else: walk on and see
-    if (s.high) { me.vx = RUN; return }            // a high platform: walk off, drop down
+    const s = standingOn(), run = speed()
+    if (!s) { me.vx = run * 0.6; return }          // somewhere else: walk on and see
+    if (s.high) { me.vx = run; return }            // a high platform: walk off, drop down
     me.safe = s
-    if (!s.next.length) { me.vx = RUN; return }    // the goal: run to the banana
+    if (!s.next.length) { me.vx = run; return }    // the goal: run to the banana
+    // an arch of coins high up on this surface: a hop, timed to be highest under it
+    const ahead = run * HOP / GRAVITY
+    const hop = (s.hops || []).find(h => me.x < h - ahead + 0.3 && me.x + run * dt >= h - ahead)
+    if (hop != null) { me.vx = run; me.vy = HOP; me.ground = false; s.hops = s.hops.filter(h => h !== hop); return }
     if (!s.go) s.go = s.next[Math.floor(rand() * s.next.length)]
     const next = s.go
-    if (next.x0 <= s.x1 && next.y <= s.y) { me.vx = RUN; return }   // follows right on: walk
-    if (me.x + RUN * dt < s.x1 - TAKEOFF) { me.vx = RUN; return }
+    if (next.x0 <= s.x1 && next.y <= s.y) { me.vx = run; return }   // follows right on: walk
+    if (me.x + run * dt < s.x1 - TAKEOFF) { me.vx = run; return }
     jumpTo(s, next)
   }
 
@@ -337,6 +398,22 @@ description = "The same seed gives the same level and citizen."
       me.x = s.x0 + LAND(s); me.y = s.y; me.vy = 0; me.vx = 0
     }
 
+    // coins it touches
+    for (const coin of level.coins) {
+      if (coin.taken || Math.abs(coin.x - me.x) > PW / 2 + 0.3) continue
+      if (coin.y < me.y - 0.3 || coin.y > me.y + PH + 0.3) continue
+      coin.taken = true; me.coins++; me.got = clock
+      coinBurst(coin.x, coin.y)
+    }
+
+    // a mate bottle: faster for a while (another one makes it last longer)
+    for (const m of level.mates) {
+      if (m.taken || Math.abs(m.x - me.x) > PW / 2 + 0.3 || m.y < me.y - 0.5 || m.y > me.y + PH + 0.5) continue
+      m.taken = true
+      me.fastUntil = Math.max(clock, me.fastUntil) + FAST_FOR
+      coinBurst(m.x, m.y, MATE_SPARKLE, 24)
+    }
+
     // the banana
     const b = level.banana
     if (Math.abs(me.x - b.x) < 0.8 && Math.abs(me.y + PH / 2 - b.y) < 1.4) finish()
@@ -346,7 +423,20 @@ description = "The same seed gives the same level and citizen."
   // the banana goes in a burst of yellow sparkles: a flash, a ring, and sparkles flying out,
   // falling slowly and twinkling as they fade
   let sparkles = []
-  const SPARKLE = ['#FAB93E', '#ffd75e', '#fff1b0', '#ffffff', '#F28931']
+  const SPARKLE = ['#FAB93E', '#ffd75e', '#fff1b0', '#ffffff', '#F28931', '#75b44b', '#b0d09e']
+  const COIN_SPARKLE = ['#75b44b', '#b0d09e', '#ffffff']
+  const MATE_SPARKLE = ['#FAB93E', '#ffd75e', '#ffffff']
+  // a coin goes in a small green puff (random of its own: the level's choices stay as the seed says)
+  function coinBurst(x, y, colors = COIN_SPARKLE, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 3
+      sparkles.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1,
+        life: 0.35 + Math.random() * 0.35, age: 0, size: 0.08 + Math.random() * 0.14,
+        color: colors[Math.floor(Math.random() * colors.length)], spin: Math.random() * 6, twinkle: 12,
+      })
+    }
+  }
   function burst(x, y) {
     level.banana.taken = clock
     for (let i = 0; i < 140; i++) {
@@ -354,7 +444,7 @@ description = "The same seed gives the same level and citizen."
       sparkles.push({
         x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2,
         life: 0.9 + rand() * 1.4, age: 0, size: 0.12 + rand() * 0.28,
-        color: SPARKLE[Math.floor(rand() * SPARKLE.length)], spin: rand() * 6, twinkle: 8 + rand() * 10,
+        color: SPARKLE[Math.floor(rand() * 5)], spin: rand() * 6, twinkle: 8 + rand() * 10,
       })
     }
   }
@@ -431,7 +521,35 @@ description = "The same seed gives the same level and citizen."
   const sx = x => (x - camX) * T, sy = y => H - (y + 1) * T   // one row of margin at the bottom
   const CHUNK = 16
   const chunks = new Map()
-  let glowCitizen = null, bananaPic = null
+  let glowCitizen = null, bananaPic = null, coinPic = null, matePic = null
+  // the mate bottle of the 1.4 citizen creator, its green made yellow (the guide's 7)
+  const mate = new Image()
+  fetch('../guides/40c3-1.4/Citizen_Creator_Assets/Deco_Body/DecoBody_Mate.svg').then(r => r.text()).then(t => {
+    mate.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t.replace(/#75b5?4b/gi, '#FAB93E'))
+  })
+  function mateShape() {
+    if (matePic || !mate.complete || !mate.naturalWidth) return matePic
+    const h = T * 1.3, w = h * mate.naturalWidth / mate.naturalHeight
+    matePic = glowing(h, T * 0.35, '#FAB93E', (g, size) => g.drawImage(mate, (size - w) / 2, 0, w, h))
+    return matePic
+  }
+  // a glowing yellow eye, drawn once, scaled to each eye
+  const eyeGlow = document.createElement('canvas')
+  eyeGlow.width = eyeGlow.height = 64
+  {
+    const g = eyeGlow.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+    gr.addColorStop(0, '#fffbe0'); gr.addColorStop(0.25, '#ffd75e'); gr.addColorStop(0.55, 'rgba(250,185,62,0.55)'); gr.addColorStop(1, 'rgba(250,185,62,0)')
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64)
+  }
+  // the coin: the 40C3 logo, glowing
+  const logo = new Image()
+  logo.src = '../guides/40c3/Assets/Logos/40C3_Logo_0.svg'
+  function coinShape() {
+    if (coinPic || !logo.complete || !logo.naturalWidth) return coinPic
+    const h = T * 0.7, w = h * logo.naturalWidth / logo.naturalHeight
+    coinPic = glowing(Math.max(w, h), T * 0.25, GLOW, (g, size) => g.drawImage(logo, (size - w) / 2, (size - h) / 2, w, h))
+    return coinPic
+  }
 
   function chunk(k) {
     if (chunks.has(k)) return chunks.get(k)
@@ -535,18 +653,62 @@ description = "The same seed gives the same level and citizen."
       if (!me.ground) c.rotate(Math.max(-0.25, Math.min(0.25, -me.vy * 0.015)))
       const { pic, m } = citizenPic()
       c.drawImage(pic, -size / 2 - m, -size - m)
+      // while the mate works: glowing yellow eyes, flickering in the last second and a half
+      const left = me.fastUntil - clock
+      if (left > 0 && (left > 1.5 || Math.sin(clock * 30) > 0)) {
+        for (const e of me.eyes) {
+          const d = Math.max(T * 0.35, e.r * size * 1.6) * (1 + 0.12 * Math.sin(clock * 9))
+          c.drawImage(eyeGlow, -size / 2 + e.fx * size - d / 2, -size + e.fy * size - d / 2, d, d)
+        }
+      }
+      c.restore()
+    }
+
+    // mate bottles, bobbing
+    const mp = mateShape()
+    if (mp) for (const m of level.mates) {
+      if (m.taken || m.x < camX - 1 || m.x > camX + W / T + 1) continue
+      // standing just above the ground (its middle 0.75 above it), bobbing a little
+      c.drawImage(mp.pic, sx(m.x) - mp.pic.width / 2, sy(m.y) + T * 0.15 - mp.pic.height / 2 + Math.sin(t * 2.5) * T * 0.08)
+    }
+
+    // coins in view, turning
+    const cp = coinShape()
+    if (cp) for (const coin of level.coins) {
+      if (coin.taken || coin.x < camX - 1 || coin.x > camX + W / T + 1) continue
+      const turn = Math.max(0.15, Math.abs(Math.cos(t * 2.2 + coin.phase)))
+      c.save()
+      // its middle 0.55 above the ground for the low ones, so the bob stays clear of it
+      c.translate(sx(coin.x), sy(coin.y) + T * 0.35 + Math.sin(t * 3 + coin.phase) * T * 0.06)
+      c.scale(turn, 1)
+      c.drawImage(cp.pic, -cp.pic.width / 2, -cp.pic.height / 2)
       c.restore()
     }
 
     drawSparkles()
 
-    // how far it is to the banana, until it is taken
-    if (level.banana.taken == null) {
-      c.fillStyle = INK; c.globalAlpha = 0.5
-      c.font = `${T * 0.4}px ${prop('--font-mono', 'monospace')}`; c.textAlign = 'right'; c.textBaseline = 'top'
-      c.fillText(`banana in ${Math.max(0, Math.round(level.banana.x - me.x))}`, W - T * 0.4, T * 0.3)
-      c.globalAlpha = 1
+    // the coins collected: a coin and the number, swelling briefly at each new one
+    if (cp) {
+      const pop = 1 + 0.35 * Math.max(0, 1 - (clock - me.got) / 0.25)
+      c.save()
+      c.translate(T * 0.9, T * 0.75); c.scale(pop, pop)
+      c.drawImage(cp.pic, -cp.pic.width / 2, -cp.pic.height / 2)
+      c.fillStyle = INK; c.textAlign = 'left'; c.textBaseline = 'middle'
+      c.font = `${T * 0.75}px ${prop('--font-display', 'sans-serif')}`
+      c.fillText(String(me.coins), T * 0.55, T * 0.05)
+      c.restore()
     }
+    // the mate at work: a bottle and the time it has left
+    const left = me.fastUntil - clock
+    if (mp && left > 0) {
+      const s = 0.6
+      c.save(); c.translate(T * 0.9, T * 1.9); c.scale(s, s)
+      c.drawImage(mp.pic, -mp.pic.width / 2, -mp.pic.height / 2)
+      c.restore()
+      c.fillStyle = 'rgba(250,185,62,0.25)'; c.fillRect(T * 1.4, T * 1.8, T * 3, T * 0.22)
+      c.fillStyle = '#FAB93E'; c.fillRect(T * 1.4, T * 1.8, T * 3 * Math.min(1, left / FAST_FOR), T * 0.22)
+    }
+
   }
 
   function frame(now) {
