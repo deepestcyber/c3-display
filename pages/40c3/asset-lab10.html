@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en" data-theme="40c3" data-variant="key">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset lab 1.0</title>
+<link rel="stylesheet" href="../theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "Workbench for the 40C3 style guide 1.0: every asset, tried out in colours, on backgrounds, at sizes and in layouts."
+details     = """
+A page to work with, not for the rotation (the same for guide 1.4: asset-lab14.html).
+Pick an asset of the style guide 1.0 (logos,
+boxes, icons and deco, patterns, citizens, citizen creator parts) on the left, or step
+through them; the page shows it in many situations at once:
+
+- in every colour of the palette, as the guide's tricolore (A, B and a colour) and in one
+  tone;
+- in its own colours on every colour of the palette as background;
+- at icon sizes from 16 to 128 pixels;
+- in layouts: beside a heading, boxed, repeated as a band, big on a screen with glow.
+
+The colour, the heading text and the asset are kept in the address and in the browser, so
+a reload (deepsplay reloads the page on every save) keeps them.
+
+The colours are the guide's 1.0 values (0 to 7, A and B). An asset is recoloured by its three key colours:
+green, A (light) and B (dark); other colours in it stay as they are.
+"""
+author      = "kratenko"
+credits     = "Assets, colours and fonts from the 40C3 style guide 1.0"
+uses = ["theme"]
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../theme/theme.js"></script>
+<style>
+  html, body { overflow: auto; height: auto; }
+  body { background: #031202; color: #dfeed5; margin: 0; font: 13px var(--font-mono); }
+  .layout { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+  nav {
+    position: sticky; top: 0; height: 100vh; overflow: auto; border-right: 1px solid #3b5831;
+    padding: 10px 8px; box-sizing: border-box;
+  }
+  nav h1 { font: 28px var(--font-display); color: #75b54b; margin: 0 0 8px; }
+  nav h3 { font: 12px var(--font-mono); color: #7eae83; margin: 12px 0 4px; text-transform: uppercase; }
+  nav .list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  nav .item {
+    aspect-ratio: 1; border: 1px solid #1d3b13; background: #0a2008; cursor: pointer; padding: 3px;
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  }
+  nav .item img { max-width: 100%; max-height: 100%; }
+  nav .item.on { border-color: #75b54b; box-shadow: 0 0 0 1px #75b54b; }
+  main { padding: 12px 18px 60px; min-width: 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin-bottom: 8px; }
+  .bar .name { font: 26px var(--font-display); color: #dfeed5; margin-right: 10px; }
+  .bar .path { color: #7eae83; font-size: 11px; width: 100%; }
+  label { display: flex; flex-direction: column; gap: 2px; color: #7eae83; font-size: 11px; }
+  button, select, input {
+    font: 12px var(--font-mono); color: #dfeed5; background: #031202; border: 1px solid #3b5831; padding: 3px 7px;
+  }
+  button { cursor: pointer; }
+  .swatches { display: flex; gap: 3px; }
+  .swatches button { width: 22px; height: 22px; padding: 0; border: 2px solid transparent; }
+  .swatches button.on { border-color: #dfeed5; }
+  h2 { font: 22px var(--font-display); color: #75b54b; margin: 24px 0 8px; border-bottom: 1px solid #3b5831; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .cell .pic { width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 10px; }
+  .cell .pic img { max-width: 100%; max-height: 100%; }
+  .cell small { color: #7eae83; font-size: 10px; }
+  .sizes { display: flex; align-items: end; gap: 18px; padding: 12px; background: #031202; border: 1px solid #1d3b13; }
+  .sizes img { display: block; }
+  .ctx { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .ctx > div { border: 1px solid #1d3b13; }
+  .heading { display: flex; align-items: center; gap: 14px; padding: 18px; }
+  .heading img { height: 64px; }
+  .heading span { font: 44px var(--font-display); line-height: 1; }
+  .boxed { display: flex; align-items: center; justify-content: center; padding: 26px; }
+  .boxed .frame { border: 3px solid; padding: 16px; width: 140px; height: 140px; display: flex; align-items: center; justify-content: center; }
+  .boxed .frame img { max-width: 100%; max-height: 100%; }
+  .band { display: flex; gap: 14px; padding: 12px; overflow: hidden; align-items: center; }
+  .band img { height: 48px; flex: none; }
+  .screen { aspect-ratio: 16 / 9; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 4%; }
+  .screen img { height: 52%; max-width: 70%; }
+  .screen span { font: 3.2vw var(--font-display); letter-spacing: 0.02em; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="nav"><h1>Asset lab 1.0</h1></nav>
+  <main id="main">
+    <div class="bar">
+      <span class="name" id="name"></span>
+      <button id="prev">◀ prev</button><button id="next">next ▶</button><button id="rand">random</button>
+      <label>colour<span class="swatches" id="swatches"></span></label>
+      <label>heading text<input id="text" size="22"></label>
+      <span class="path" id="path"></span>
+    </div>
+    <div id="out"></div>
+  </main>
+</div>
+<script>
+(async () => {
+  'use strict'
+  const BASE = '../guides/40c3/'
+  // the palette, style guide 1.0 (sRGB)
+  const PAL = { 0: '#75B44B', 1: '#15ADA3', 2: '#9FA4E8', 3: '#C892D6', 4: '#EE5DA2', 5: '#EA6F82', 6: '#F88A30',
+    7: '#FFBC40', A: '#EBEDF0', B: '#001300' }
+  const KEYS = Object.keys(PAL)
+  const names = (dir, list) => list.split(' ').map(n => `${dir}/${n}`)
+  const GROUPS = [
+    ['Logos', names('Assets/Logos', '40C3_Logo_0 40C3_Logo_1 40C3_Logo_2 40C3_Logo_3 40C3_Logo_4 40C3_Logo_5 40C3_Logo_6 40C3_Logo_7 40C3_Logo_A 40C3_Logo_B 40C3_LogoText_0 40C3_LogoText_A')],
+    ['Citizens', names('Assets/Citizens', 'Adam Barbara bip Blahaj Luckycat Mona')],
+    ['Boxes', names('Assets/Boxes', 'Box_Blinken Box_BTX Box_Cables Box_Eyes Box_Fairydust Box_Friends Box_Keyboard Box_Key Box_Leg Box_Lime Box_Lines Box_Long Box_Luckycat Box_Magic Box_Mate Box_Phasetester Box_Record Box_Scribble Box_Steampunk Box_Trojan Box_Video')],
+    ['Icons and deco', names('Assets/Icons_Deco', 'Arrow Chaosknoten Chaospost Fairydust Icon_10 Icon_Bitspider Icon_Blinkenheart Icon_Blob0 Icon_Blob1 Icon_Blob2 Icon_Blob3 Icon_Boot Icon_Cat Icon_HelloThere Icon_KeyShort Icon_Smiley Icon_Swirl Icon_Trojan Icon_TV Icon_USB Lines0 Lines1 Lines2 Lines3 Square1 Square2 Square3 Square4 Square5 Star')],
+    ['Patterns', names('Assets/Patterns', 'Pattern0 Pattern1 Pattern2 Pattern3 Pattern_Boxes Pattern_Datenklo1 Pattern_Datenklo2 Pattern_Dots Pattern_Lime Pattern_Mouse Pattern_Oscilloscope')],
+    ['Citizen parts: heads and hair', [...names('Citizen_Creator_Assets/Heads', 'Head0 Head1 Head2 Head3 Head4 Head5 Head6 Head7'), ...names('Citizen_Creator_Assets/Hair', 'Hair0 Hair1 Hair2')]],
+    ['Citizen parts: faces', [...names('Citizen_Creator_Assets/Eyes', 'Eyes0 Eyes1 Eyes2 Eyes4 Eyes5 Eyes6 Eyes7 Eyes8 Eyes9 Eyes10 Eyes11'),
+      ...names('Citizen_Creator_Assets/Noses', 'Nose0 Nose1 Nose2 Nose3 Nose4'),
+      ...names('Citizen_Creator_Assets/Mouths', 'Mouth0 Mouth1 Mouth2 Mouth3 Mouth4 Mouth5 Mouth6 Mouth7 Mouth8 Mouth9 Mouth10')]],
+    ['Citizen parts: bodies and deco', [...names('Citizen_Creator_Assets/Bodies', 'Body0 Body1 Body2 Body3'),
+      ...names('Citizen_Creator_Assets/Deco', 'Deco0 Deco1 Deco2 Deco3 Deco4 Deco5 Deco6 Deco7 Deco8 Deco9 Deco10')]],
+  ]
+  const ALL = GROUPS.flatMap(([, list]) => list)
+  const $ = id => document.getElementById(id)
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag)
+    for (const [k, v] of Object.entries(attrs)) k === 'class' ? e.className = v : e.setAttribute(k, v)
+    e.append(...kids); return e
+  }
+
+  // ---------- state, in the address and in the browser ----------
+  const STORE = 'asset-lab10'
+  let q = new URLSearchParams(location.search)
+  if (!q.has('asset')) { try { q = new URLSearchParams(localStorage.getItem(STORE) || '') } catch { /* defaults */ } }
+  const state = { asset: ALL.includes(q.get('asset')) ? q.get('asset') : ALL[0], color: KEYS.includes(q.get('color')) ? q.get('color') : '4', text: q.get('text') ?? 'Model Citizens' }
+  function save() {
+    const p = new URLSearchParams(state)
+    history.replaceState(null, '', `${location.pathname}?${p}`)
+    try { localStorage.setItem(STORE, p.toString()) } catch { /* no storage */ }
+  }
+
+  // ---------- recolouring ----------
+  // an asset's SVG text, once; recoloured copies as image addresses
+  const texts = new Map()
+  const text = async a => {
+    if (!texts.has(a)) texts.set(a, fetch(`${BASE}${a}.svg`).then(r => r.text()))
+    return texts.get(a)
+  }
+  // the key colours as they appear in the 1.0 files (the citizen parts use other values)
+  const KEY = { green: ['#75b44b', '#6ab143'], light: ['#ebedf0', '#fffbff', '#e7edea', '#ffffff'], dark: ['#001300', '#000d00', '#000000'] }
+  // colours as { green, light, dark }; null keeps the asset's own
+  async function pic(a, colors = null) {
+    let t = await text(a)
+    // shapes without a fill of their own are black: say so on the root, so it is recoloured too
+    if (!/<svg[^>]*\sfill=/.test(t)) t = t.replace(/<svg\b/, '<svg fill="#000000"')
+    if (colors) {
+      t = t.replace(/#[0-9a-f]{6}\b/gi, hex => {
+        const h = hex.toLowerCase()
+        for (const [k, list] of Object.entries(KEY)) if (list.includes(h) && colors[k]) return colors[k]
+        return hex
+      })
+    }
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t)
+  }
+  // a colour mixed with white (t > 0) or black (t < 0)
+  function mix(hex, t) {
+    const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+    const to = t > 0 ? 255 : 0, f = Math.abs(t)
+    return '#' + v.map(c => Math.round(c + (to - c) * f).toString(16).padStart(2, '0')).join('')
+  }
+  const tricolore = c => ({ green: PAL[c], light: PAL.A, dark: PAL.B })
+  const onetone = c => ({ green: PAL[c], light: mix(PAL[c], 0.55), dark: mix(PAL[c], -0.7) })
+  // a readable ink on a background
+  const inkOn = bg => {
+    const v = [1, 3, 5].map(i => parseInt(bg.slice(i, i + 2), 16))
+    return (v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11) > 140 ? PAL.B : PAL.A
+  }
+
+  // ---------- the asset list ----------
+  const nav = $('nav')
+  for (const [title, list] of GROUPS) {
+    nav.append(el('h3', {}, title))
+    const box = el('div', { class: 'list' })
+    for (const a of list) {
+      const item = el('div', { class: 'item', title: a.split('/').pop(), 'data-asset': a }, el('img', { src: `${BASE}${a}.svg`, loading: 'lazy', alt: '' }))
+      item.addEventListener('click', () => { state.asset = a; render() })
+      box.append(item)
+    }
+    nav.append(box)
+  }
+
+  // ---------- the controls ----------
+  for (const k of KEYS) {
+    const b = el('button', { title: `${k} ${PAL[k]}`, 'data-k': k })
+    b.style.background = PAL[k]
+    b.addEventListener('click', () => { state.color = k; render() })
+    $('swatches').append(b)
+  }
+  const step = d => { const i = ALL.indexOf(state.asset); state.asset = ALL[(i + d + ALL.length) % ALL.length]; render() }
+  $('prev').addEventListener('click', () => step(-1))
+  $('next').addEventListener('click', () => step(1))
+  $('rand').addEventListener('click', () => { state.asset = ALL[Math.floor(Math.random() * ALL.length)]; render() })
+  $('text').value = state.text
+  $('text').addEventListener('input', () => { state.text = $('text').value; render() })
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return
+    if (e.key === 'ArrowRight') step(1)
+    if (e.key === 'ArrowLeft') step(-1)
+  })
+
+  // ---------- the situations ----------
+  const cell = (src, bg, caption, pad = true) => {
+    const p = el('div', { class: 'pic' }, el('img', { src, alt: '' }))
+    p.style.background = bg
+    if (!pad) p.style.padding = '0'
+    return el('div', { class: 'cell' }, p, el('small', {}, caption))
+  }
+
+  let renderId = 0
+  async function render() {
+    const id = ++renderId
+    save()
+    const a = state.asset, c = state.color
+    $('name').textContent = a.split('/').pop()
+    $('path').textContent = `pages/guides/40c3/${a}.svg`
+    for (const i of nav.querySelectorAll('.item')) i.classList.toggle('on', i.dataset.asset === a)
+    nav.querySelector('.item.on')?.scrollIntoView({ block: 'nearest' })
+    for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.k === c)
+
+    const own = await pic(a)
+    const tri = await pic(a, tricolore(c)), one = await pic(a, onetone(c))
+    const sections = []
+
+    // in every colour
+    const triRow = el('div', { class: 'row' }), oneRow = el('div', { class: 'row' })
+    for (const k of KEYS.filter(k => k !== 'A' && k !== 'B')) {
+      triRow.append(cell(await pic(a, tricolore(k)), PAL.B, `${k} tricolore`))
+      oneRow.append(cell(await pic(a, onetone(k)), PAL.B, `${k} one tone`))
+    }
+    sections.push(el('h2', {}, 'In every colour'), triRow, el('div', { style: 'height:8px' }), oneRow)
+
+    // on every background
+    const bgRow = el('div', { class: 'row' })
+    for (const k of KEYS) bgRow.append(cell(own, PAL[k], `on ${k}`))
+    const bgTri = el('div', { class: 'row' })
+    for (const k of KEYS.filter(k => k !== c)) bgTri.append(cell(tri, PAL[k], `${c} on ${k}`))
+    sections.push(el('h2', {}, 'On every background'), bgRow, el('div', { style: 'height:8px' }), bgTri)
+
+    // sizes
+    const sizes = el('div', { class: 'sizes' })
+    for (const s of [16, 24, 32, 48, 64, 96, 128]) {
+      const img = el('img', { src: tri, alt: '' }); img.style.height = `${s}px`
+      sizes.append(el('div', { class: 'cell' }, img, el('small', {}, `${s}px`)))
+    }
+    sections.push(el('h2', {}, 'Sizes'), sizes)
+
+    // layouts
+    const ctx = el('div', { class: 'ctx' })
+    const heading = (bg, src) => {
+      const d = el('div', { class: 'heading' }, el('img', { src, alt: '' }), el('span', {}, state.text))
+      d.style.background = bg; d.style.color = inkOn(bg) === PAL.A ? PAL[c] : PAL.B
+      return d
+    }
+    ctx.append(heading(PAL.B, tri), heading(PAL.A, await pic(a, { green: PAL[c], light: PAL.B, dark: PAL.A })))
+    const boxed = (bg, frame, src) => {
+      const f = el('div', { class: 'frame' }, el('img', { src, alt: '' }))
+      f.style.borderColor = frame
+      const d = el('div', { class: 'boxed' }, f); d.style.background = bg
+      return d
+    }
+    ctx.append(boxed(PAL.B, PAL[c], tri), boxed(PAL[c], PAL.A, own))
+    const band = (bg, src) => {
+      const d = el('div', { class: 'band' }); d.style.background = bg
+      for (let i = 0; i < 12; i++) d.append(el('img', { src, alt: '' }))
+      return d
+    }
+    ctx.append(band(PAL.B, tri), band(PAL[c], await pic(a, { green: PAL.B, light: PAL.A, dark: PAL[c] })))
+    const screen = (bg, src, glow) => {
+      const img = el('img', { src, alt: '' })
+      img.style.filter = `drop-shadow(0 0 1.2vw ${glow})`
+      const t = el('span', {}, state.text); t.style.color = glow
+      const d = el('div', { class: 'screen' }, img, t); d.style.background = bg
+      return d
+    }
+    ctx.append(screen(PAL.B, tri, PAL[c]), screen('#000', own, PAL[0]))
+    sections.push(el('h2', {}, 'In layouts'), ctx)
+
+    if (id === renderId) $('out').replaceChildren(...sections)
+  }
+  render()
+})()
+</script>
+</body>
+</html>

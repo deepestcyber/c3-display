@@ -267,10 +267,32 @@ description = "The same seed gives the same level and citizen."
     return level.all.find(on) || level.high.find(on) || null
   }
 
-  // jump from where it stands now to land on `next`, with just the speed to get there
+  // jump from where it stands now to land on `next`. Short jumps keep the running speed and
+  // go only as high as needed, so the citizen (and the scrolling) does not slow down; a jump
+  // that needs more gets the full height and the speed to land (up to VMAX).
   function jumpTo(from, next) {
-    const t = airTime(next.y - from.y), land = next.x0 + LAND(next)
-    me.vx = Math.max(1.5, Math.min(VMAX, (land - me.x) / t))
+    const dy = next.y - from.y, solid = next.kind !== 'platform'
+    const land = next.x0 + LAND(next), dx = land - me.x
+    // the upward speed that lands at `land` with sideways speed vx, if it is a good jump:
+    // not more than a full jump, coming down onto the target (not reaching it still rising),
+    // a hop of some height to look like one, and over the edge of a higher block
+    const fits = vx => {
+      const t = dx / vx, vy = dy / t + GRAVITY * t / 2
+      if (vy > JUMP || vy / GRAVITY > t) return null
+      if (vy * vy / (2 * GRAVITY) < Math.max(dy, 0) + 0.6) return null
+      if (solid && dy > 0) {
+        const te = (next.x0 - PW / 2 - me.x) / vx
+        if (te > 0 && vy * te - GRAVITY * te * te / 2 < dy + 0.1) return null
+      }
+      return vy
+    }
+    for (let vx = RUN; vx >= RUN * 0.7; vx -= 0.25) {
+      const vy = dx > 0 ? fits(vx) : null
+      if (vy != null) { me.vx = vx; me.vy = vy; me.ground = false; return }
+    }
+    // otherwise: a full jump, with just the speed to land there
+    const t = airTime(dy)
+    me.vx = Math.max(1.5, Math.min(VMAX, dx / t))
     me.vy = JUMP; me.ground = false
   }
 

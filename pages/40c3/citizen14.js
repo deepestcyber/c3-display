@@ -77,6 +77,8 @@
             hatOn: {
                 Hat_Beanie: {sink: 0.2, size: 1, x: 0, tilt: 2},
                 Hat_Cap: {sink: 0.2},
+                Hat_Helmet: {sink: 0, size: 1},
+                Hat_Large: {sink: 0.2, size: 1},
             },
             hairOn: {
                 Hair_Pony: {sink: .4, size: 1, x: -0},
@@ -93,7 +95,11 @@
         },
         Head_Creature: {
             x: 0.56, eyes: 0.30, nose: 0.52, mouth: 0.72, scale: 0.72, noMouth: true, neck: 0.80, noseX: -.3,
-            hatOn: {Hat_Beanie: {sink: 0, size: 1, x: 0, tilt: 3}},
+            hatOn: {
+                Hat_Beanie: {sink: 0, size: 1, x: 0, tilt: 3},
+                Hat_Helmet: {sink: -0.2, size: 1, x: .1 , tilt: 10},
+                Hat_Large: {sink: 0, size: 1},
+            },
             hairOn: {
                 Hair_Long: {sink: 0.05, size: 1.2},
                 Hair_Pony: {sink: 0.3, x: .1, size: 1},
@@ -108,6 +114,8 @@
             hatOn: {
                 Hat_Beanie: {sink: 0.2, size: .72, x: 0.04, tilt: 10},
                 Hat_Cap: {sink: 0.2, size: 0.8},
+                Hat_Helmet: {sink: 0.2, size: 0.8},
+                Hat_Large: {sink: 0, size: 1},
             },
             hairOn: {
                 Hair_Long: {sink: 0.1, size: 1},
@@ -122,7 +130,9 @@
             eyes: 0.40, nose: 0.58, mouth: 0.76,
             hatOn: {
                 Hat_Beanie: {sink: 0.2, size: .9, x: 0.01, tilt: 4},
-                Hat_Cap: {sink: 0.2, size: 1}
+                Hat_Cap: {sink: 0.2, size: 1},
+                Hat_Helmet: {sink: 0, size: 1},
+                Hat_Large: {sink: 0, size: 1},
             },
             hairOn: {
                 Hair_Long: {sink: .1, size: 1.1},
@@ -135,7 +145,12 @@
         },
         Head_Round1: {
             eyes: 0.40, nose: 0.60, mouth: 0.78,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: 1.05, x: 0, tilt: 4}, Hat_Cap: {sink: 0.1, size: 1}},
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: 1.05, x: 0, tilt: 4},
+                Hat_Cap: {sink: 0.1, size: 1},
+                Hat_Helmet: {sink: 0, size: 1},
+                Hat_Large: {sink: 0, size: 1},
+            },
             hairOn: {
                 Hair_Long: {sink: .1, size: 1.1},
                 Hair_Pony: {sink: 0.35, size: 1, x: 0},
@@ -148,7 +163,12 @@
         },
         Head_Round2: {
             eyes: 0.40, nose: 0.58, mouth: 0.76,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .9, x: 0, tilt: 3}, Hat_Cap: {sink: 0.1, size: 1}},
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: .9, x: 0, tilt: 3},
+                Hat_Cap: {sink: 0.1, size: 1},
+                Hat_Helmet: {sink: 0, size: 1},
+                Hat_Large: {sink: 0, size: 1},
+            },
             hairOn: {
                 Hair_Long: {sink: 0.1, size: 1.1},
                 Hair_Pony: {sink: 0.35, size: 1, x: 0.05},
@@ -160,7 +180,12 @@
         },
         Head_Skull: {
             x: 0.53, eyes: 0.40, nose: 0.58, mouth: 0.76, neck: 0.88,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .8, x: -.04, tilt: 1}, Hat_Cap: {sink: 0.1, size: 0.9 }},
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: .8, x: -.04, tilt: 1},
+                Hat_Cap: {sink: 0.1, size: 0.9 },
+                Hat_Helmet: {sink: 0, size: 1},
+                Hat_Large: {sink: 0, size: 1},
+            },
             hairOn: {
                 Hair_Long: {x: -.05, sink: 0.1, size: 1},
                 Hair_Pony: {sink: 0.4, size: 1, x: 0, tilt: 15},
@@ -172,7 +197,12 @@
         }, // its right side falls away steeply
         Head_Squared: {
             eyes: 0.40, nose: 0.58, mouth: 0.76,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .85, x: 0, tilt: 2}, Hat_Cap: {sink: 0, size: 1}},
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: .85, x: 0, tilt: 2},
+                Hat_Cap: {sink: 0, size: 1},
+                Hat_Helmet: {sink: 0, size: 1},
+                Hat_Large: {sink: 0, size: 1},
+            },
             hairOn: {
                 Hair_Long: {sink: 0.1, size: 1.0},
                 Hair_Pony: {sink: 0.45, size: 1, x: 0.05, tilt: 25},
@@ -186,7 +216,12 @@
         },
         Head_Triangle: {
             eyes: 0.52, nose: 0.66, mouth: 0.78, scale: 0.6, top: 0.12,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .6, x: 0.01, tilt: 4}, Hat_Cap: {sink: -0.01, size: 0.3}},
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: .6, x: 0.01, tilt: 4},
+                Hat_Cap: {sink: -0.01, size: 0.3},
+                Hat_Helmet: {sink: 0, size: 0.3},
+                Hat_Large: {sink: 0.2, size: 1},
+            },
             hairOn: {
                 Hair_Long: {sink: 0.1, size: .8},
                 Hair_Punk: {depth: 0.35, sink: 0.1, size: 1},
@@ -199,7 +234,12 @@
         }, // the mane behind the triangle
         Head_Unicorn: {
             x: 0.50, eyes: 0.38, nose: 0.58, mouth: 0.76, scale: 0.85, eyesX: -.03, noseX: -.06, mouthX: -.09,
-            hatOn: {Hat_Beanie: {sink: 0.2, size: .8, x: 0, tilt: 2}, Hat_Cap: {sink: 0.18, size: 0.8}},
+            hatOn: {
+                Hat_Beanie: {sink: 0.2, size: .8, x: 0, tilt: 2},
+                Hat_Cap: {sink: 0.18, size: 0.8},
+                Hat_Helmet: {sink: 0, size: 1},
+                Hat_Large: {sink: 0.2, size: 1},
+            },
             hairOn: {
                 Hair_Long: {sink: 0.1, size: 1},
                 Hair_Pony: {sink: 0.35, size: .9, x: 0.0},
