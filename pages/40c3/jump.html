@@ -8,12 +8,17 @@
 <script type="application/toml" id="deepsplay-page">
 description = "A random citizen runs and jumps through a random level to the banana."
 details     = """
-A side-scrolling level, new on every load: a route of blocks, narrow pillars and floating
-platforms, going up and down, with gaps between them, each one a single jump from the one
-before, some of them long. A random citizen (citizen.js) knows the route: on each surface
-it runs to the edge and jumps with just the speed to land on the next one, until it
-reaches the banana at the end. Then the page ends (Deepsplay.done()); shown on its own, a
-new level starts.
+A side-scrolling level, new on every load: blocks, narrow pillars and floating platforms,
+going up and down, with gaps between them, each one a single jump from the one before,
+some of them long, and stretches of ground to run over. Now and then the way splits into a
+lower and an upper way of platforms high above it, which meet again further on; in wide
+gaps a step high up gives a way across in two jumps instead of one. Platforms above the
+ground are just for the look.
+
+A random citizen (citizen.js) knows the level: on each surface it runs to the edge and
+jumps with just the speed to land on the next one; where the way splits, it picks one at
+random, upper or lower. At the banana at the end the page ends (Deepsplay.done()); shown
+on its own, a new level starts.
 
 Should it fall anyway, it starts again on the surface it last stood on.
 
@@ -96,47 +101,129 @@ description = "The same seed gives the same level and citizen."
   const reach = dy => VMAX * airTime(dy) * 0.82
 
   // ---------- the level ----------
-  // A route of surfaces, each { x0, x1, y, kind }: ground (a block down to the bottom),
-  // pillar (a narrow block) or platform (floating, stood on from above only). Each one can
-  // be reached from the one before with a single jump; the next one is chosen at random:
-  // higher or lower, near or far, wide or one tile narrow.
+  // Surfaces, each { x0, x1, y, kind }: ground (a block down to the bottom), pillar (a narrow
+  // block) or platform (floating, stood on from above only).
   // `ground` holds the height of every column (0: nothing), for drawing and collisions.
   const LAND = s => Math.min(1, (s.x1 - s.x0) / 2)   // where on a surface to land, from its start
   const TAKEOFF = 0.4                                 // how far before its end to jump off
 
+  // can the middle of the citizen get from (x0, y0) to (x1, y1) with one jump?
+  const canJump = (x0, y0, x1, y1) => y1 - y0 <= 2.5 && x1 - x0 > 0 && x1 - x0 <= reach(y1 - y0)
+  // from the edge of surface A onto surface B with one jump (or by walking on)
+  const linked = (A, B) => (B.x0 <= A.x1 && B.y <= A.y) || canJump(A.x1 - TAKEOFF, A.y, B.x0 + LAND(B), B.y)
+
+  // The level is a graph of surfaces: each surface lists in `next` the ones the citizen can
+  // go on to. Mostly that is one; at a fork two ways split, a lower one and an upper one of
+  // platforms high above it, and meet again further on; a small fork is a step in a wide
+  // gap, across in two jumps instead of one.
   function build(length) {
-    const route = [{ x0: 0, x1: 7, y: 2, kind: 'ground' }]
-    while (route[route.length - 1].x1 < length) {
-      const prev = route[route.length - 1]
+    const all = []
+    const add = q => { q.next = []; all.push(q); return q }
+    const link = (A, B) => A.next.push(B)
+
+    // one surface after `prev`, `dy` within lo..hi, of the given kinds
+    function after(prev, { lo = -3, hi = 2, kinds = ['platform', 'pillar', 'ground'], minY = 1, maxY = 8, close = true } = {}) {
       const r = rand()
-      const kind = r < 0.42 ? 'platform' : r < 0.62 ? 'pillar' : 'ground'
-      const width = kind === 'pillar' ? int(1, 2) : kind === 'platform' ? int(1, 3) : int(3, 7)
-      // up at most 2 (a block's wall must be cleared), down at most 3; within the screen
-      let dy = int(-3, 2)
-      if (prev.y + dy < 1) dy = 1 - prev.y
-      if (prev.y + dy > 8) dy = 8 - prev.y
-      const y = prev.y + dy
-      // the gap: as wide as the jump allows (centre to centre), at least one tile
-      const next = { x0: 0, x1: width, y, kind }
-      const most = Math.floor(reach(dy) - LAND(next) - TAKEOFF)
-      const gap = Math.max(1, int(Math.max(1, most - 2), Math.max(1, most)))
+      const kind = kinds.length === 1 ? kinds[0] : r < 0.32 ? 'platform' : r < 0.47 ? 'pillar' : 'ground'
+      const k = kinds.includes(kind) ? kind : kinds[0]
+      const width = k === 'pillar' ? int(1, 2) : k === 'platform' ? int(1, 3) : int(3, 10)
+      let dy = int(lo, hi)
+      const y = Math.max(minY, Math.min(maxY, prev.y + dy))
+      dy = y - prev.y
+      const next = { x0: 0, x1: width, y, kind: k }
+      let gap
+      if (close && k === 'ground' && prev.kind === 'ground' && rand() < 0.35) gap = 0
+      else {
+        const most = Math.floor(reach(dy) - LAND(next) - TAKEOFF)
+        gap = Math.max(1, int(Math.max(1, most - 3), Math.max(1, most)))
+      }
       next.x0 = prev.x1 + gap; next.x1 = next.x0 + width
-      route.push(next)
+      return next
+    }
+
+    // a fork from A: a lower way and an upper way, each 2 to 4 surfaces, and where they meet
+    // again; null if no good one turned up
+    function fork(A) {
+      for (let tries = 0; tries < 30; tries++) {
+        const low = [], up = []
+        let q = A
+        const n1 = int(2, 4), n2 = int(2, 4)
+        // the lower way stays below A, the upper way of platforms at least two above it, so
+        // they keep three apart; the citizen (about 2 tiles tall) stays on screen up to 8
+        for (let i = 0; i < n1; i++) { q = after(q, { lo: -2, hi: 1, maxY: A.y - 1, close: i > 0 }); low.push(q) }
+        q = A
+        for (let i = 0; i < n2; i++) {
+          q = after(q, { lo: i ? -1 : 2, hi: 2, kinds: ['platform'], minY: A.y + 2, maxY: 8 })
+          up.push(q)
+        }
+        // every step of both ways must be one jump (or a walk)
+        const ok = way => way.every((w, i) => linked(i ? way[i - 1] : A, w))
+        if (!ok(low) || !ok(up)) continue
+        // the upper way keeps clear above the lower one
+        if (up.some(u => low.some(l => u.x0 < l.x1 + 1 && u.x1 > l.x0 - 1 && u.y - l.y < 3))) continue
+        // where they meet: beyond both, reachable from the end of each
+        const L = low[low.length - 1], U = up[up.length - 1]
+        for (let k = 0; k < 20; k++) {
+          const B = { x0: Math.max(L.x1, U.x1) + int(1, 3), x1: 0, y: int(1, 6), kind: 'ground' }
+          B.x1 = B.x0 + int(4, 8)
+          if (linked(L, B) && linked(U, B)) return { low, up, B }
+        }
+      }
+      return null
+    }
+
+    let last = add({ x0: 0, x1: 7, y: 2, kind: 'ground' })
+    while (last.x1 < length) {
+      // a fork where there is room for it: below A for the lower way, above for the upper one
+      const f = last.x0 > 10 && last.y >= 2 && last.y <= 6 && rand() < 0.4 ? fork(last) : null
+      if (f) {
+        for (const way of [f.low, f.up]) {
+          let q = last
+          for (const w of way) { add(w); link(q, w); q = w }
+        }
+        add(f.B); last.fork = true
+        link(f.low[f.low.length - 1], f.B); link(f.up[f.up.length - 1], f.B)
+        last = f.B
+        continue
+      }
+      let next = after(last)
+      for (let k = 0; k < 10 && !linked(last, next); k++) next = after(last)
+      add(next); link(last, next)
+      // a step in a wide gap, high above both sides: the small fork
+      const gap = next.x0 - last.x1
+      if (gap >= 3 && rand() < 0.5) {
+        const w = int(1, 2), x0 = last.x1 + Math.floor((gap - w) / 2)
+        const P = { x0, x1: x0 + w, y: Math.min(8, Math.max(last.y, next.y) + int(1, 2)), kind: 'platform' }
+        if (linked(last, P) && linked(P, next)) { add(P); link(last, P); link(P, next) }
+      }
+      last = next
     }
     // the goal: a wide ground with the banana near its end
-    const prev = route[route.length - 1]
-    const goal = { x0: 0, x1: 0, y: Math.max(1, Math.min(6, prev.y)), kind: 'ground' }
-    goal.x0 = prev.x1 + Math.max(1, Math.min(2, Math.floor(reach(goal.y - prev.y) - 1 - TAKEOFF)))
+    const goal = add({ x0: last.x1 + 2, x1: 0, y: Math.max(1, Math.min(6, last.y)), kind: 'ground' })
     goal.x1 = goal.x0 + 9
-    route.push(goal)
+    while (!linked(last, goal) && goal.x0 > last.x1 + 1) { goal.x0--; goal.x1-- }
+    if (!linked(last, goal)) goal.y = last.y
+    link(last, goal)
 
-    const ground = new Array(goal.x1).fill(0), platforms = []
-    for (const s of route) {
-      if (s.kind === 'platform') platforms.push(s)
-      else for (let x = s.x0; x < s.x1; x++) ground[x] = s.y
+    // high platforms above long grounds, out of the way, just for the look
+    const high = []
+    for (const A of all) {
+      if (A.kind === 'ground' && A.x1 - A.x0 >= 6 && rand() < 0.4) {
+        const w = int(2, 3), x0 = A.x0 + Math.floor((A.x1 - A.x0 - w) / 2), y = Math.min(9, A.y + int(4, 5))
+        const H = { x0, x1: x0 + w, y, kind: 'platform', high: true, next: [] }
+        if (!all.some(q => q !== A && q.x0 < H.x1 + 1 && q.x1 > H.x0 - 1 && Math.abs(q.y - H.y) < 3)) high.push(H)
+      }
     }
+
+    const width = Math.max(...all.map(q => q.x1))
+    const ground = new Array(width).fill(0), platforms = []
+    for (const q of all) {
+      if (q.kind === 'platform') platforms.push(q)
+      else for (let x = q.x0; x < q.x1; x++) ground[x] = Math.max(ground[x], q.y)
+    }
+    platforms.push(...high)
     const banana = { x: goal.x1 - 3.5, y: goal.y + 1.2 }
-    return { ground, platforms, route, banana }
+    return { ground, platforms, all, high, start: all[0], banana }
   }
 
   // ---------- the run ----------
@@ -166,30 +253,37 @@ description = "The same seed gives the same level and citizen."
     level = build(P.length)
     const spec = C.random(Math.floor(rand() * 2 ** 32))
     sprite = await Citizen.image(C.svg(spec, { padding: 0 }))
-    const s0 = level.route[0]
-    me = { x: 2, y: s0.y, vx: 0, vy: 0, ground: true, at: 0, safe: 0, bob: 0 }
+    me = { x: 2, y: level.start.y, vx: 0, vy: 0, ground: true, safe: level.start, bob: 0 }
     camX = 0; state = 'run'; clock = 0; sparkles = []
     won.classList.remove('show')
   }
 
-  // the surface of the route the citizen stands on, or -1
+  // what the citizen stands on: a surface of the level, or a high platform, or nothing
   function standingOn() {
-    return level.route.findIndex(s => Math.abs(s.y - me.y) < 0.01 && me.x + PW / 2 > s.x0 && me.x - PW / 2 < s.x1)
+    const on = q => Math.abs(q.y - me.y) < 0.01 && me.x + PW / 2 > q.x0 && me.x - PW / 2 < q.x1
+    return level.all.find(on) || level.high.find(on) || null
   }
 
-  // the player knows the route: on a surface, it runs to its take-off point and jumps with
-  // just the speed that lands it on the next one
-  function decide(dt) {
-    const i = standingOn()
-    if (i < 0) { me.vx = RUN * 0.6; return }   // somewhere off the route: walk on and see
-    me.at = i; me.safe = i
-    const s = level.route[i], next = level.route[i + 1]
-    if (!next) { me.vx = RUN; return }   // the goal: run to the banana
-    const take = s.x1 - TAKEOFF, land = next.x0 + LAND(next)
-    if (me.x + RUN * dt < take) { me.vx = RUN; return }
-    const t = airTime(next.y - s.y)
+  // jump from where it stands now to land on `next`, with just the speed to get there
+  function jumpTo(from, next) {
+    const t = airTime(next.y - from.y), land = next.x0 + LAND(next)
     me.vx = Math.max(1.5, Math.min(VMAX, (land - me.x) / t))
     me.vy = JUMP; me.ground = false
+  }
+
+  // the player knows the level: on a surface it runs to its edge and goes on to the next
+  // one; where the way splits, it picks one of them at random (once per fork and level)
+  function decide(dt) {
+    const s = standingOn()
+    if (!s) { me.vx = RUN * 0.6; return }          // somewhere else: walk on and see
+    if (s.high) { me.vx = RUN; return }            // a high platform: walk off, drop down
+    me.safe = s
+    if (!s.next.length) { me.vx = RUN; return }    // the goal: run to the banana
+    if (!s.go) s.go = s.next[Math.floor(rand() * s.next.length)]
+    const next = s.go
+    if (next.x0 <= s.x1 && next.y <= s.y) { me.vx = RUN; return }   // follows right on: walk
+    if (me.x + RUN * dt < s.x1 - TAKEOFF) { me.vx = RUN; return }
+    jumpTo(s, next)
   }
 
   function step(dt) {
@@ -214,7 +308,7 @@ description = "The same seed gives the same level and citizen."
 
     // fallen: back onto the last surface it stood on
     if (me.y < -3) {
-      const s = level.route[me.safe]
+      const s = me.safe
       me.x = s.x0 + LAND(s); me.y = s.y; me.vy = 0; me.vx = 0
     }
 
@@ -384,11 +478,13 @@ description = "The same seed gives the same level and citizen."
 
     drawSparkles()
 
-    // how far it is to the banana
-    c.fillStyle = INK; c.globalAlpha = 0.5
-    c.font = `${T * 0.4}px ${prop('--font-mono', 'monospace')}`; c.textAlign = 'right'; c.textBaseline = 'top'
-    c.fillText(`banana in ${Math.max(0, Math.round(level.banana.x - me.x))}`, W - T * 0.4, T * 0.3)
-    c.globalAlpha = 1
+    // how far it is to the banana, until it is taken
+    if (level.banana.taken == null) {
+      c.fillStyle = INK; c.globalAlpha = 0.5
+      c.font = `${T * 0.4}px ${prop('--font-mono', 'monospace')}`; c.textAlign = 'right'; c.textBaseline = 'top'
+      c.fillText(`banana in ${Math.max(0, Math.round(level.banana.x - me.x))}`, W - T * 0.4, T * 0.3)
+      c.globalAlpha = 1
+    }
   }
 
   function frame(now) {

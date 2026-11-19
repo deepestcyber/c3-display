@@ -68,6 +68,10 @@ duration = "2m"   # at most; ends when the citizen finds the exit
 path = "40c3/excellent.html"
 
 [[page]]
+path = "40c3/jump.html"
+duration = "2m"   # at most; ends when the citizen reaches the banana (about 35s)
+
+[[page]]
 path = "argos.html"
 
 [[page]]
