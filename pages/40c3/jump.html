@@ -233,6 +233,8 @@ description = "The same seed gives the same level and citizen."
     const dpr = Math.min(devicePixelRatio || 1, 2)
     W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr
     T = H / ROWS
+    // the pictures depend on the tile size: drawn again when needed
+    chunks.clear(); glowCitizen = null; bananaPic = null
   }
 
   const groundAt = x => level.ground[Math.floor(x)] ?? 0
@@ -253,6 +255,7 @@ description = "The same seed gives the same level and citizen."
     level = build(P.length)
     const spec = C.random(Math.floor(rand() * 2 ** 32))
     sprite = await Citizen.image(C.svg(spec, { padding: 0 }))
+    chunks.clear(); glowCitizen = null
     me = { x: 2, y: level.start.y, vx: 0, vy: 0, ground: true, safe: level.start, bob: 0 }
     camX = 0; state = 'run'; clock = 0; sparkles = []
     won.classList.remove('show')
@@ -400,34 +403,81 @@ description = "The same seed gives the same level and citizen."
   }
 
   // ---------- drawing ----------
+  // Everything that does not move is drawn once into pictures and only copied on each frame:
+  // the level in chunks of CHUNK tiles, the citizen and the banana with their glow. Glow
+  // (shadowBlur) and hundreds of small rectangles per frame are what costs; copying is cheap.
   const sx = x => (x - camX) * T, sy = y => H - (y + 1) * T   // one row of margin at the bottom
+  const CHUNK = 16
+  const chunks = new Map()
+  let glowCitizen = null, bananaPic = null
 
-  function block(x, y, w, h, top) {
-    c.fillStyle = DEEP; c.fillRect(sx(x), sy(y + h - 1) - T, w * T, h * T)
-    // the grid of the blocks
-    c.strokeStyle = DARK; c.lineWidth = Math.max(1, T * 0.04)
-    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) c.strokeRect(sx(x + j), sy(y + i) - T, T, T)
-    if (top) {
-      c.fillStyle = ACCENT
-      c.fillRect(sx(x), sy(y + h - 1) - T, w * T, T * 0.22)
+  function chunk(k) {
+    if (chunks.has(k)) return chunks.get(k)
+    const pic = document.createElement('canvas'), g = pic.getContext('2d')
+    pic.width = Math.ceil(CHUNK * T); pic.height = H
+    const lx = x => (x - k * CHUNK) * T, ly = y => H - (y + 1) * T
+    // blocks: filled, a grid of tiles, a light top
+    for (let x = k * CHUNK - 1; x <= (k + 1) * CHUNK; x++) {
+      const h = level.ground[x]
+      if (!h) continue
+      g.fillStyle = DEEP; g.fillRect(lx(x), ly(h - 1) - T, T, h * T)
+      g.strokeStyle = DARK; g.lineWidth = Math.max(1, T * 0.04)
+      for (let i = 0; i < h; i++) g.strokeRect(lx(x), ly(i) - T, T, T)
+      g.fillStyle = ACCENT; g.fillRect(lx(x), ly(h - 1) - T, T, T * 0.22)
     }
+    // platforms with their glow, also those just beside the chunk whose glow reaches in
+    for (const p of level.platforms) {
+      if (p.x1 < k * CHUNK - 1 || p.x0 > (k + 1) * CHUNK + 1) continue
+      g.fillStyle = ACCENT; g.shadowColor = GLOW; g.shadowBlur = T * 0.3
+      g.fillRect(lx(p.x0), ly(p.y - 1) - T, (p.x1 - p.x0) * T, T * 0.35)
+      g.shadowBlur = 0
+      g.fillStyle = DEEP
+      g.fillRect(lx(p.x0), ly(p.y - 1) - T + T * 0.35, (p.x1 - p.x0) * T, T * 0.25)
+    }
+    chunks.set(k, pic)
+    return pic
+  }
+
+  // a picture with room around `size` for a glow, drawn by `paint(g, size)` in its middle
+  function glowing(size, glow, color, paint) {
+    const pic = document.createElement('canvas'), g = pic.getContext('2d')
+    const m = Math.ceil(glow * 2)
+    pic.width = pic.height = Math.ceil(size + 2 * m)
+    g.translate(m, m)
+    g.shadowColor = color; g.shadowBlur = glow
+    paint(g, size)
+    return { pic, m }
+  }
+
+  function citizenPic() {
+    if (!glowCitizen && sprite) glowCitizen = glowing(T * 1.9, T * 0.3, GLOW, (g, s) => g.drawImage(sprite, 0, 0, s, s))
+    return glowCitizen
+  }
+
+  function bananaShape() {
+    if (bananaPic) return bananaPic
+    const s = T * 1.1
+    bananaPic = glowing(s * 1.4, T * 0.6, BANANA, (g, size) => {
+      g.translate(size / 2, size / 2)
+      g.fillStyle = BANANA
+      g.beginPath()
+      g.moveTo(-0.55 * s, -0.25 * s)
+      g.quadraticCurveTo(-0.1 * s, 0.55 * s, 0.6 * s, -0.05 * s)
+      g.quadraticCurveTo(0.05 * s, 0.25 * s, -0.55 * s, -0.25 * s)
+      g.fill()
+      g.shadowBlur = 0
+      g.fillStyle = '#5a3d0e'
+      g.fillRect(-0.62 * s, -0.32 * s, 0.1 * s, 0.1 * s)
+      g.fillRect(0.56 * s, -0.12 * s, 0.08 * s, 0.08 * s)
+    })
+    return bananaPic
   }
 
   function banana(x, y, t) {
-    const s = T * 1.1, bx = sx(x), by = sy(y) - Math.sin(t * 3) * T * 0.15
+    const { pic } = bananaShape(), bx = sx(x), by = sy(y) - Math.sin(t * 3) * T * 0.15
     c.save()
     c.translate(bx, by); c.rotate(-0.4 + Math.sin(t * 2) * 0.1)
-    c.shadowColor = BANANA; c.shadowBlur = T * 0.6
-    c.fillStyle = BANANA
-    c.beginPath()
-    c.moveTo(-0.55 * s, -0.25 * s)
-    c.quadraticCurveTo(-0.1 * s, 0.55 * s, 0.6 * s, -0.05 * s)
-    c.quadraticCurveTo(0.05 * s, 0.25 * s, -0.55 * s, -0.25 * s)
-    c.fill()
-    c.shadowBlur = 0
-    c.fillStyle = '#5a3d0e'
-    c.fillRect(-0.62 * s, -0.32 * s, 0.1 * s, 0.1 * s)
-    c.fillRect(0.56 * s, -0.12 * s, 0.08 * s, 0.08 * s)
+    c.drawImage(pic, -pic.width / 2, -pic.height / 2)
     c.restore()
   }
 
@@ -441,19 +491,9 @@ description = "The same seed gives the same level and citizen."
     }
     c.globalAlpha = 1
 
-    const from = Math.max(0, Math.floor(camX) - 1), to = Math.min(level.ground.length, Math.ceil(camX + W / T) + 1)
-    for (let x = from; x < to; x++) {
-      const g = level.ground[x]
-      if (g > 0) block(x, 0, 1, g, true)
-    }
-    for (const p of level.platforms) {
-      if (p.x1 < from || p.x0 > to) continue
-      c.fillStyle = ACCENT; c.shadowColor = GLOW; c.shadowBlur = T * 0.3
-      c.fillRect(sx(p.x0), sy(p.y - 1) - T, (p.x1 - p.x0) * T, T * 0.35)
-      c.shadowBlur = 0
-      c.fillStyle = DEEP
-      c.fillRect(sx(p.x0), sy(p.y - 1) - T + T * 0.35, (p.x1 - p.x0) * T, T * 0.25)
-    }
+    // the level: the chunks in view, copied
+    const k0 = Math.max(0, Math.floor(camX / CHUNK)), k1 = Math.floor((camX + W / T) / CHUNK)
+    for (let k = k0; k <= k1; k++) c.drawImage(chunk(k), Math.round(sx(k * CHUNK)), 0)
     // the banana: until taken, then it swells and fades in its flash
     const tb = level.banana.taken
     if (tb == null) banana(level.banana.x, level.banana.y, t)
@@ -471,8 +511,8 @@ description = "The same seed gives the same level and citizen."
       c.save()
       c.translate(sx(me.x), sy(me.y) - bob)
       if (!me.ground) c.rotate(Math.max(-0.25, Math.min(0.25, -me.vy * 0.015)))
-      c.shadowColor = GLOW; c.shadowBlur = T * 0.3
-      c.drawImage(sprite, -size / 2, -size, size, size)
+      const { pic, m } = citizenPic()
+      c.drawImage(pic, -size / 2 - m, -size - m)
       c.restore()
     }
 
