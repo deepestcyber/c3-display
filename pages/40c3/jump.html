@@ -505,6 +505,7 @@ description = "The same seed gives the same level and citizen."
 
   async function finish() {
     state = 'won'
+    me.time = clock   // the timer stops here
     burst(level.banana.x, level.banana.y)
     won.classList.add('show')
     await new Promise(r => setTimeout(r, 2500))
@@ -698,6 +699,12 @@ description = "The same seed gives the same level and citizen."
       c.fillText(String(me.coins), T * 0.55, T * 0.05)
       c.restore()
     }
+    // the time for the level, in seconds and tenths, standing still at the banana
+    const time = me.time ?? clock
+    c.fillStyle = INK; c.textAlign = 'right'; c.textBaseline = 'middle'
+    c.font = `${T * 0.75}px ${prop('--font-display', 'sans-serif')}`
+    c.fillText(time.toFixed(1), W - T * 0.5, T * 0.8)
+
     // the mate at work: a bottle and the time it has left
     const left = me.fastUntil - clock
     if (mp && left > 0) {
