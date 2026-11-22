@@ -21,8 +21,9 @@ seconds, with glowing yellow eyes while they work.
 
 A random citizen (citizen.js) knows the level: on each surface it runs to the edge and
 jumps with just the speed to land on the next one; where the way splits, it picks one at
-random, upper or lower. At the banana at the end the page ends (Deepsplay.done()); shown
-on its own, a new level starts.
+random, upper or lower. At the banana at the end it shows the score (1000 less the time
+in tenths of seconds, plus two for each coin: higher is better) and the page ends
+(Deepsplay.done()); shown on its own, a new level starts.
 
 Should it fall anyway, it starts again on the surface it last stood on.
 
@@ -58,17 +59,19 @@ description = "The same seed gives the same level and citizen."
   body { background: var(--bg); overflow: hidden; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   .won {
-    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vmin;
     font-family: var(--font-display); font-size: 14vmin; color: #FAB93E;
     text-shadow: 0 0 3vmin rgba(250, 185, 62, 0.6), 0 0 1vmin var(--bg);
     opacity: 0; transition: opacity 0.5s; pointer-events: none;
   }
   .won.show { opacity: 1; }
+  .won .score { font-size: 8vmin; color: #ebedf0; text-shadow: 0 0 1vmin var(--bg), 0 0 2vmin var(--bg); }
+  .won .how { font-family: var(--font-mono); font-size: 2.6vmin; color: #b0d09e; text-shadow: 0 0 1vmin var(--bg); }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="won" id="won">BANANA!</div>
+<div class="won" id="won"><span>BANANA!</span><span class="score" id="score"></span><span class="how" id="how"></span></div>
 <script>
 (async () => {
   'use strict'
@@ -341,7 +344,9 @@ description = "The same seed gives the same level and citizen."
       }
       return vy
     }
-    for (let vx = run; vx >= run * 0.7; vx -= 0.25) {
+    // from its speed down to 70 % of the normal running speed: a fast citizen may need to
+    // slow down more for a short hop than a normal one, rather than jump at full height
+    for (let vx = run; vx >= RUN * 0.7; vx -= 0.25) {
       const vy = dx > 0 ? fits(vx) : null
       if (vy != null) { me.vx = vx; me.vy = vy; me.ground = false; return }
     }
@@ -368,8 +373,31 @@ description = "The same seed gives the same level and citizen."
     if (!s.go) s.go = s.next[Math.floor(rand() * s.next.length)]
     const next = s.go
     if (next.x0 <= s.x1 && next.y <= s.y) { me.vx = run; return }   // follows right on: walk
+    // up onto a higher block: take off early enough to be above its edge when getting there,
+    // at running speed, rather than at the foot of the wall (which only works slowly)
+    const up = stepUp(s, next, run)
+    if (up) {
+      if (me.x + run * dt < up.take) { me.vx = run; return }
+      me.vx = run; me.vy = up.vy; me.ground = false; return
+    }
     if (me.x + run * dt < s.x1 - TAKEOFF) { me.vx = run; return }
     jumpTo(s, next)
+  }
+
+  // the jump onto a higher block at running speed: up so its top is half a tile above the
+  // block, taking off where it is that high (plus a little) as its front reaches the edge;
+  // null if that take-off is not on this surface or the landing not on the block
+  function stepUp(s, next, run) {
+    const dy = next.y - s.y
+    if (next.kind === 'platform' || dy <= 0) return null
+    const vy = Math.sqrt(2 * GRAVITY * (dy + 0.5))
+    if (vy > JUMP) return null
+    const rise = (vy - Math.sqrt(vy * vy - 2 * GRAVITY * (dy + 0.1))) / GRAVITY   // up to the edge
+    const fall = (vy + Math.sqrt(vy * vy - 2 * GRAVITY * dy)) / GRAVITY           // down onto the top
+    const take = Math.min(s.x1 - TAKEOFF, next.x0 - PW / 2 - run * rise)
+    const land = take + run * fall
+    if (take < s.x0 + 0.2 || land < next.x0 + PW / 2 || land > next.x1 - PW / 2) return null
+    return { take, vy }
   }
 
   function step(dt) {
@@ -506,9 +534,13 @@ description = "The same seed gives the same level and citizen."
   async function finish() {
     state = 'won'
     me.time = clock   // the timer stops here
+    // the score: 1000 less the tenths of seconds, two for each coin, so higher is better
+    const tenths = Math.round(me.time * 10), score = 1000 - tenths + 2 * me.coins
+    document.getElementById('score').textContent = `score ${score}`
+    document.getElementById('how').textContent = `1000 − ${tenths} time + 2 × ${me.coins} 40C3`
     burst(level.banana.x, level.banana.y)
     won.classList.add('show')
-    await new Promise(r => setTimeout(r, 2500))
+    await new Promise(r => setTimeout(r, 4000))   // time to read the score
     if (Deepsplay.done) Deepsplay.done()
     // shown on its own: a new level
     await new Promise(r => setTimeout(r, 1500))
