@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-theme="dc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three seashells</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "Three silver seashells: practice good hygiene, use the three seashells."
+details     = """
+Three silver scallop shells, drawn as SVG with a metal gradient and ribs, fanned out side
+by side in the middle; a glint of light sweeps over them now and then, and they float a
+little. Above them "Practice good hygiene", below them, big, "USE THE THREE SEASHELLS".
+
+Fixed to the Deep Cyber theme with <html data-theme>, so ?theme= is ignored.
+"""
+author      = "kratenko"
+uses        = ["theme"]
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  body { background: var(--bg); overflow: hidden; }
+  .scene {
+    position: fixed; inset: var(--margin);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh;
+    text-align: center;
+  }
+  .shells { width: min(70vw, 105vh); flex: none; }
+  .shells svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .shell { animation: float 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .shell.s2 { animation-delay: -2s; }
+  .shell.s3 { animation-delay: -4s; }
+  @keyframes float { 50% { transform: translateY(-1.5%) rotate(1deg); } }
+  .soft {
+    margin: 0; font-family: var(--font-ui); font-weight: 600; font-size: 6.5vmin; line-height: 1.1;
+    color: var(--ink); letter-spacing: 0.02em;
+  }
+  .loud {
+    margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 8.5vmin; line-height: 1;
+    letter-spacing: 0.04em;
+    background: linear-gradient(180deg, #ffffff 0 30%, #b9c3cf 48%, #eef2f6 55%, #8d97a5 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 1.5vmin var(--glow));
+  }
+  @media (orientation: portrait) {
+    .shells { width: 88vw; }
+  }
+</style>
+</head>
+<body>
+<div class="scene">
+  <p class="soft">Practice good hygiene</p>
+  <div class="shells">
+    <svg id="shells" viewBox="0 100 600 200" role="img" aria-label="three silver seashells"></svg>
+  </div>
+  <p class="loud">USE THE THREE SEASHELLS</p>
+</div>
+<script>
+(() => {
+  'use strict'
+  const NS = 'http://www.w3.org/2000/svg'
+  const svg = document.getElementById('shells')
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag)
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v)
+    if (parent) parent.append(e)
+    return e
+  }
+
+  // a scallop shell, hinge at (0, 0), opening upwards: a fan of RIBS lobes over SPREAD
+  // degrees, radius R, and the two small "ears" at the hinge
+  const RIBS = 11, SPREAD = 98, R = 130, TALL = 1.12   // TALL: a bit higher than round
+  const ang = i => (-90 - SPREAD / 2 + SPREAD * i / RIBS) * Math.PI / 180
+  const pt = (a, r) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r * TALL).toFixed(1)}`
+  let outline = `M ${pt(ang(0), 14)} L ${pt(ang(0), R * 0.96)}`
+  for (let i = 0; i < RIBS; i++) {
+    // each lobe a small arc bulging outwards between two rib ends
+    const a0 = ang(i), a1 = ang(i + 1), am = (a0 + a1) / 2
+    outline += ` Q ${pt(am, R * 1.1)} ${pt(a1, R * 0.96)}`
+  }
+  outline += ` L ${pt(ang(RIBS), 14)} Z`
+  // the ears: two small wings on the hinge, reaching up and out along the shell's lower edges
+  const ears = `M -4 2 L -14 -26 L -44 -30 L -40 -10 L -10 8 Z M 4 2 L 14 -26 L 44 -30 L 40 -10 L 10 8 Z`
+
+  // silver: a gradient across, darker at the edges, light in the middle and a cool sheen
+  const defs = el('defs', {}, svg)
+  const metal = el('linearGradient', { id: 'metal', x1: '0', y1: '0', x2: '1', y2: '1' }, defs)
+  for (const [o, c] of [[0, '#f6f8fb'], [0.25, '#c3ccd6'], [0.45, '#ffffff'], [0.6, '#aab4c1'], [0.8, '#dfe5ec'], [1, '#6f7a88']])
+    el('stop', { offset: o, 'stop-color': c }, metal)
+  const edge = el('radialGradient', { id: 'edge', cx: '0.5', cy: '1', r: '1' }, defs)
+  for (const [o, c, a] of [[0.55, '#000', 0], [1, '#1a2230', 0.35]]) el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, edge)
+  // the glint: a white band, swept across every few seconds
+  const glint = el('linearGradient', { id: 'glint', x1: '0', y1: '0', x2: '1', y2: '0.4' }, defs)
+  for (const [o, a] of [[0.35, 0], [0.5, 0.85], [0.65, 0]]) el('stop', { offset: o, 'stop-color': '#fff', 'stop-opacity': a }, glint)
+  el('animateTransform', { attributeName: 'gradientTransform', type: 'translate', values: '-1.2 0; 1.2 0; 1.2 0',
+    keyTimes: '0; 0.35; 1', dur: '5s', repeatCount: 'indefinite' }, glint)
+  el('clipPath', { id: 'shellclip' }, defs).append(el('path', { d: outline }))
+
+  function shell(x, y, scale, turn, cls) {
+    // placed by the outer group; the inner one floats (a CSS transform would replace the place)
+    const outer = el('g', { transform: `translate(${x} ${y}) rotate(${turn}) scale(${scale})` }, svg)
+    const g = el('g', { class: `shell ${cls}` }, outer)
+    // a soft shadow below, the ears, the shell, its ribs, the shading and the glint
+    el('ellipse', { cx: 0, cy: 12, rx: 60, ry: 9, fill: '#000', opacity: 0.35 }, g)
+    el('path', { d: ears, fill: 'url(#metal)', stroke: '#5d6775', 'stroke-width': 2 }, g)
+    el('path', { d: outline, fill: 'url(#metal)', stroke: '#5d6775', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, g)
+    for (let i = 1; i < RIBS; i++) {
+      el('path', { d: `M ${pt(ang(i), 16)} L ${pt(ang(i), R * 0.95)}`, stroke: '#7d8796', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, g)
+      el('path', { d: `M ${pt(ang(i) + 0.035, 18)} L ${pt(ang(i) + 0.035, R * 0.93)}`, stroke: '#ffffff', 'stroke-opacity': 0.7, 'stroke-width': 1.4, 'stroke-linecap': 'round' }, g)
+    }
+    el('path', { d: outline, fill: 'url(#edge)' }, g)
+    el('rect', { x: -R * 1.2, y: -R * 1.2, width: R * 2.4, height: R * 1.4, fill: 'url(#glint)', 'clip-path': 'url(#shellclip)' }, g)
+    return g
+  }
+
+  // fanned out: the outer two a little smaller and turned, the middle one in front
+  shell(180, 272, 0.95, -18, 's1')
+  shell(420, 272, 0.95, 18, 's3')
+  shell(300, 284, 1.08, 0, 's2')
+})()
+</script>
+</body>
+</html>

@@ -72,6 +72,10 @@ path = "40c3/jump.html"
 duration = "2m"   # at most; ends when the citizen reaches the banana (about 35s)
 
 [[page]]
+path = "seashells.html"
+duration = "15s"
+
+[[page]]
 path = "argos.html"
 
 [[page]]
