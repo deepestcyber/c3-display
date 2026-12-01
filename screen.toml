@@ -1,10 +1,10 @@
 title = "Deep Cyber"
 rotation = "random"
 no_repeat_pages = 3
+duration = "25s"
 
 [params]
 theme = "dc"
-duration = "15s"
 
 [[page]]
 path = "deep-logo.html?color=white"
@@ -20,7 +20,6 @@ path = "flame.html"
 
 [[page]]
 path = "wator.html"
-duration = "20s"
 
 [[page]]
 path = "radar.html"
@@ -41,7 +40,7 @@ duration = "3m"
 
 [[page]]
 path = "40c3/67.html"
-duration = "5s"
+duration = "7s"
 
 [[page]]
 path = "40c3/watching-you.html"
@@ -87,8 +86,8 @@ path = "argustos.html?done=true&open=20s"
 duration = "2m"
 
 [[page]]
-path = "mandelbrot.html"
-duration = "20s"
+path = "mandelbrot.html?done=true"
+duration = "2m"   # at most; ends when the zoom has gone as deep as it can
 
 [[page]]
 path = "deep-cyber-38c3.html"
@@ -122,7 +121,7 @@ description = "Someone is at the door"
 [[interrupt]]
 name = "cyber-alarm"
 path = "interrupts/cyber-alarm.html"
-duration = "15s"
+duration = "5s"
 priority = 20
 description = "Cyber alarm"
 

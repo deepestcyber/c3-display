@@ -11,6 +11,7 @@ details     = """
 Starts with the whole set, looks for a spot with much structure in the current image (the
 edge of the set), marks it and zooms in, again and again. Beyond a zoom of about 1e11 the
 precision of doubles runs out, and it starts over; also when nothing worthwhile is left.
+With ?done=true the page ends there instead (Deepsplay.done()).
 
 The target is scored on a grid of samples: many changes of the iteration count mean
 structure; areas inside the set or far outside (smooth bands) score low, as does noise
@@ -66,6 +67,11 @@ type        = "duration"
 default     = "3s"
 min         = "200ms"
 description = "Duration of the flight into the target."
+
+[params.done]
+type        = "bool"
+default     = false
+description = "End the page (Deepsplay.done()) when the zoom has gone as deep as it can, instead of starting over."
 
 [[variants]]
 label = "Classic colours, fast"
@@ -341,7 +347,10 @@ query = "colors=classic&hold=1s&highlight=1s&zoom=2s"
 
   // ---------- run ----------
   let cur, next, target, phase, t0, view
-  function restart() { dropJobs(); cur = job(HOME); next = null; target = null; view = HOME; phase = 'first' }
+  function restart() {
+    dropJobs(); cur = job(HOME); next = null; target = null; view = HOME; phase = 'first'
+    showStatus(performance.now(), true)   // the plates show the start at once, not the old depth
+  }
 
   // Hold: the image stands, and the next target is chosen at once, so its image is computed
   // during hold and highlight. Beyond about 1e-11 doubles are not precise enough, or nothing
@@ -382,6 +391,7 @@ query = "colors=classic&hold=1s&highlight=1s&zoom=2s"
     flight = null
   }
 
+  let ended = false
   function frame(t) {
     const dt = t - t0, w0 = performance.now()
     ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -392,7 +402,12 @@ query = "colors=classic&hold=1s&highlight=1s&zoom=2s"
       if (next) render(next, 14)
       drawFull(cur)
       if (dt >= P.hold) {
-        if (!target) restart()
+        if (!target) {
+          // as deep as it goes (or nothing worthwhile left): end the page if asked to, else
+          // start over (also after done, should the page still be shown)
+          if (P.done && Deepsplay.done && !ended) { ended = true; Deepsplay.done() }
+          restart()
+        }
         else { phase = 'highlight'; t0 = t }
       }
     } else if (phase === 'highlight') {
