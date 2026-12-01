@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en" data-theme="dc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber alarm history</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "Cyber alarms per hour over the last four days, with their levels added up."
+details     = """
+A bar chart of the last 96 hours: for every hour the number of cyber alarms (light blue,
+in front) and the sum of their levels (deeper blue, behind; never below the number, as
+every alarm has a level of at least one). Totals for the four days above the chart.
+
+The data comes from d3: the hourly aggregates of the dataset cyber-alarm-alarms, through
+the host upstream "cyberalarm" (/datasets/cyber-alarm-alarms/aggregates?bucket=1h&op=sum
+&field=level). Fetched again every minute. Hours are shown in the screen's local time.
+
+Fixed to the Deep Cyber theme with <html data-theme>, so ?theme= is ignored; the bars use
+blues of the Deep Cyber logo.
+"""
+author      = "kratenko"
+uses        = ["theme"]
+
+[params.hours]
+type        = "int"
+default     = 96
+min         = 12
+max         = 336
+description = "How many hours back the chart goes."
+
+[params.every]
+type        = "duration"
+default     = "60s"
+min         = "10s"
+description = "Time between two requests."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  :root {
+    --levels: #434ddc;   /* behind: the levels added up */
+    --alarms: #6a97ff;   /* in front: the number of alarms */
+    --grid: rgba(252, 252, 252, 0.08);
+    --axis: rgba(252, 252, 252, 0.55);
+  }
+  body { background: #000; color: #fcfcfc; overflow: hidden; }
+  .page {
+    position: fixed; inset: var(--margin);
+    display: grid; grid-template-rows: auto 1fr; gap: 2.5vmin;
+  }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1vmin 5vmin; }
+  h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 6vmin; line-height: 1; }
+  .totals { font-family: var(--font-ui); font-size: 3.4vmin; color: rgba(252, 252, 252, 0.75); }
+  .totals b { color: #fcfcfc; font-weight: 700; }
+  .legend { margin-left: auto; display: flex; gap: 3vmin; font-family: var(--font-ui); font-size: 2.8vmin; color: rgba(252, 252, 252, 0.85); }
+  .legend span { display: inline-flex; align-items: center; gap: 1vmin; }
+  .legend i { width: 2.2vmin; height: 2.2vmin; border-radius: 0.4vmin; display: inline-block; }
+  .chart { position: relative; min-height: 0; }
+  .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .chart text { font-family: var(--font-ui); fill: var(--axis); }
+  .error { position: absolute; left: 0; bottom: 0; font-family: var(--font-mono); font-size: 2.2vmin; color: #6a97ff; }
+  .error:empty { display: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Cyber alarm history</h1>
+    <span class="totals" id="totals"></span>
+    <span class="legend">
+      <span><i style="background: var(--alarms)"></i>alarms</span>
+      <span><i style="background: var(--levels)"></i>levels added up</span>
+    </span>
+  </header>
+  <div class="chart" id="chart"><svg id="svg"></svg><div class="error" id="error"></div></div>
+</div>
+<script>
+(() => {
+  'use strict'
+  const P = Deepsplay.params()
+  const NS = 'http://www.w3.org/2000/svg'
+  const svg = document.getElementById('svg'), chart = document.getElementById('chart')
+  const el = (tag, attrs, parent = svg) => {
+    const e = document.createElementNS(NS, tag)
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v)
+    parent.append(e); return e
+  }
+  const HOUR = 3600e3
+  let hours = []   // [{ start: Date, count, levels }], oldest first
+
+  async function load() {
+    // the last `hours` whole hours, the current one included
+    const end = new Date(Math.floor(Date.now() / HOUR) * HOUR + HOUR)
+    const start = new Date(end - P.hours * HOUR)
+    const q = new URLSearchParams({ bucket: '1h', op: 'sum', field: 'level', from: start.toISOString(), to: end.toISOString() })
+    try {
+      const res = await fetch(Deepsplay.api('cyberalarm', `/datasets/cyber-alarm-alarms/aggregates?${q}`), { cache: 'no-store' })
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).trim()}`)
+      const rows = (await res.json()).data || []
+      // the answer has only hours with alarms: the others are zero
+      const byHour = new Map(rows.map(r => [Date.parse(r.bucket), r]))
+      hours = Array.from({ length: P.hours }, (_, i) => {
+        const t = start.getTime() + i * HOUR, r = byHour.get(t)
+        return { start: new Date(t), count: r ? r.count : 0, levels: r ? Math.round(r.value ?? r.count) : 0 }
+      })
+      document.getElementById('error').textContent = ''
+      draw()
+    } catch (e) {
+      document.getElementById('error').textContent = String(e.message || e)
+    }
+  }
+
+  // a round step for the y axis, about `n` lines up to `max`
+  function step(max, n = 4) {
+    const raw = Math.max(1, max) / n, p = 10 ** Math.floor(Math.log10(raw))
+    return [1, 2, 5, 10].map(m => m * p).find(s => s >= raw)
+  }
+
+  function draw() {
+    svg.replaceChildren()
+    const W = chart.clientWidth, H = chart.clientHeight
+    if (!W || !H || !hours.length) return
+    const fs = Math.max(11, Math.min(W, H) * 0.035)
+    const left = fs * 2.6, bottom = fs * 2.6, top = fs * 0.6, right = fs * 0.5
+    const pw = W - left - right, ph = H - top - bottom
+    const max = Math.max(1, ...hours.map(h => h.levels))
+    const s = step(max), ymax = Math.ceil(max / s) * s
+    const y = v => top + ph - v / ymax * ph
+
+    // grid and y axis: recessive lines, numbers on the left
+    for (let v = 0; v <= ymax; v += s) {
+      el('line', { x1: left, x2: left + pw, y1: y(v), y2: y(v), stroke: v ? 'var(--grid)' : 'var(--axis)', 'stroke-width': 1 })
+      const t = el('text', { x: left - fs * 0.5, y: y(v), 'font-size': fs, 'text-anchor': 'end', 'dominant-baseline': 'middle' })
+      t.textContent = v
+    }
+
+    // the bars: levels behind in full width, alarms in front narrower, both rising from the
+    // baseline with rounded tops, a gap of 2 between hours
+    const slot = pw / hours.length, gap = Math.min(2, slot * 0.2)
+    const bar = (x, w, v, color, title, ring = false) => {
+      if (v <= 0) return
+      const h = Math.max(1, (v / ymax) * ph), r = Math.min(4, w / 2, h)
+      const yt = top + ph - h
+      const g = el('path', {
+        d: `M ${x} ${top + ph} V ${yt + r} Q ${x} ${yt} ${x + r} ${yt} H ${x + w - r} Q ${x + w} ${yt} ${x + w} ${yt + r} V ${top + ph} Z`,
+        fill: color,
+        // the bar in front gets a ring in the background colour, to stand apart from the one behind
+        ...(ring && { stroke: '#000', 'stroke-width': 2, 'paint-order': 'stroke' }),
+      })
+      el('title', {}, g).textContent = title
+    }
+    hours.forEach((h, i) => {
+      const x = left + i * slot + gap / 2, w = slot - gap
+      const when = h.start.toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+      bar(x, w, h.levels, 'var(--levels)', `${when}: ${h.count} alarms, levels ${h.levels}`)
+      bar(x + w * 0.2, w * 0.6, h.count, 'var(--alarms)', `${when}: ${h.count} alarms, levels ${h.levels}`, true)
+    })
+
+    // x axis: a tick at every local midnight with the day, and at noon with the hour
+    hours.forEach((h, i) => {
+      const hr = h.start.getHours()
+      if (hr !== 0 && hr !== 12) return
+      const x = left + i * slot
+      el('line', { x1: x, x2: x, y1: top + ph, y2: top + ph + fs * 0.5, stroke: 'var(--axis)', 'stroke-width': 1 })
+      if (hr === 0) el('line', { x1: x, x2: x, y1: top, y2: top + ph, stroke: 'var(--grid)', 'stroke-width': 1 })
+      const t = el('text', { x, y: top + ph + fs * 1.6, 'font-size': fs, 'text-anchor': 'middle' })
+      t.textContent = hr === 0 ? h.start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) : '12:00'
+      if (hr === 12) t.setAttribute('opacity', 0.6)
+    })
+
+    // the totals over the whole range
+    const n = hours.reduce((a, h) => a + h.count, 0), l = hours.reduce((a, h) => a + h.levels, 0)
+    const days = P.hours % 24 ? `${P.hours} hours` : `${P.hours / 24} days`
+    document.getElementById('totals').innerHTML = `<b>${n}</b> alarms · <b>${l}</b> levels in the last ${days}`
+  }
+
+  load()
+  setInterval(load, P.every)
+  addEventListener('resize', draw)
+})()
+</script>
+</body>
+</html>

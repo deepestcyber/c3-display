@@ -8,7 +8,8 @@
 <script type="application/toml" id="deepsplay-page">
 description = "The cyber alarm state: the last alarm and how many there have been."
 details     = """
-Fetches /cyber-alarm.state through the host upstream "cyberalarm" and shows its state:
+Fetches /entities/cyber-alarm.state through the host upstream "cyberalarm" (d3, /api/v1)
+and shows its state:
 the last alarm (level, who reported it, when and how long ago) and the number of alarms
 to date. Fetched again every few seconds; "ago" counts on between fetches. A failed
 request shows its status; the last good state stays.
@@ -245,7 +246,7 @@ description = "Time between two requests."
 (() => {
   'use strict'
   const $ = id => document.getElementById(id)
-  const url = Deepsplay.api('cyberalarm', '/cyber-alarm.state')
+  const url = Deepsplay.api('cyberalarm', '/entities/cyber-alarm.state')
   let lastAt = null
 
   // "how long ago", coarser the longer it is

@@ -93,6 +93,10 @@ path = "deep-cyber-38c3.html"
 path = "cyber-alarm-state.html"
 uses = ["cyberalarm"]
 
+[[page]]
+path = "cyber-alarm-history.html"
+uses = ["cyberalarm"]
+
 # The owl's reminder: interrupts the rotation every night around midnight.
 [[override]]
 path = "duolingo.html"
