@@ -5,8 +5,8 @@
 [Their] laptop has more stickers than keys.
 [They] {are|is} still looking for the right mechanical keyboard switches.
 [They] {live|lives} together with three others in a polycule.
-[They] think Club Mate is the OG, and [they] never {drink|drinks} anything else.
-[They] prefer Flora Mate to Club Mate.
+[They] {think|thinks} Club Mate is the OG, and [they] never {drink|drinks} anything else.
+[They] {prefer|prefers} Flora Mate to Club Mate.
 [They] {are|is} a programmer who {do|does} not yet know what to think about AI.
 [They] {commit|commits} to GitHub at least once a day.
 At home, [they] {like|likes} building stuff from wood.
@@ -16,7 +16,7 @@ At home, [they] {like|likes} building stuff from wood.
 [They] never liked computers, but what can you do?
 [They] {have|has} a huge collection of vintage computers at home.
 When programming, [they] {prefer|prefers} to code assembly.
-[They] play flute in an avant-garde band.
+[They] {play|plays} flute in an avant-garde band.
 [They] {like|likes} to listen to music backwards.
 [They] {are|is} co-author of several RFCs.
 [They] {are|is} really into programming recently, since [they] {have|has} the support of Claude.
@@ -28,7 +28,7 @@ When programming, [they] {prefer|prefers} to code assembly.
 [They] {were|was} one of the founders of the first hackerspace in [their] city.
 [They] {sign|signs} all [their] E-Mails with PGP.
 [They] {are|is} politically involved on a municipal level.
-[They] {have|has} already 20 new projects planned to start after 40C3.
+[They] already {have|has} 20 new projects planned to start after 40C3.
 [They] {wear|wears} [their] cat ears the whole year.
 [They] {help|helps} organise the Digital Independence Day in [their] town.
 Solving mathematical problems is [their] hobby.
@@ -45,7 +45,13 @@ Solving mathematical problems is [their] hobby.
 [They] always thought that e was a cooler number than pi.
 [They] {print|prints} out the Internet, one page at a time.
 [They] can tell the value of a resistor just by looking at its rings.
-[They] {have|has} a virtual pet cat that [they] programmed [them]self.
+[They] {have|has} a virtual pet cat that [they] programmed [themself].
 [They] {love|loves} to travel by train all through the continent.
 [They] {were|was} a gamer back in the days, but who has time for that now?
 [They] {use|uses} the weirdest Linux distribution that you have never heard of.
+[They] {hunt|hunts} bug bounties, but it is hard to live off of it.
+[They] can count from 0 to 1 in 42 different languages.
+[They] {program|programs} in assembly, just because [they] {enjoy|enjoys} it.
+[They] {know|knows} 42 different architectures of microcontrollers.
+[They] {write|writes} My Little Pony fanfiction.
+[They] {speak|speaks} Lojban fluently, but [they] never {have|has} someone to talk to in it.

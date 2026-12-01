@@ -33,12 +33,15 @@ description = "The same seed gives the same citizen, name, pronouns and text."
 <script src="citizen.js"></script>
 <style>
   .card {
-    position: fixed; inset: var(--field-margin);
-    display: grid; grid-template-columns: minmax(0, 46vh) minmax(0, 1fr); gap: 5vmin;
+    /* text content: the text margin plus room at the sides, centred and not wider than the
+       picture and a readable column */
+    position: fixed; inset: var(--margin); padding: 4vmin 7vmin;
+    max-width: 170vh; margin: 0 auto;
+    display: grid; grid-template-columns: minmax(0, 46vh) minmax(0, 1fr); gap: 5vmin 6vmin;
     align-items: center; align-content: center;
   }
   .title {
-    grid-column: 1 / -1; margin: 0; font-family: var(--font-display); font-weight: 400;
+    grid-column: 1 / -1; margin: 0 0 -2vmin; line-height: 1; font-family: var(--font-display); font-weight: 400;
     font-size: 7vmin; color: var(--accent); text-shadow: 0 0 1.2vmin var(--glow);
   }
   .portrait { border: 0.4vmin solid var(--accent); aspect-ratio: 1; }
@@ -54,7 +57,8 @@ description = "The same seed gives the same citizen, name, pronouns and text."
   .label { font-family: var(--font-ui); font-weight: 700; font-size: 2.6vmin; color: var(--accent);
            text-decoration: underline; text-underline-offset: 0.2em; }
   @media (orientation: portrait) {
-    .card { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    .card { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 0 3vmin; gap: 5vmin; }
+    .title { margin: 0; }
     .portrait { width: 60vw; }
     .pronouns { align-self: center; }
   }
