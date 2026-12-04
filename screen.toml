@@ -103,15 +103,20 @@ uses = ["cyberalarm"]
 path = "cyber-alarm-history.html"
 uses = ["cyberalarm"]
 
+# The easter eggs (overrides) have a higher priority than the interrupts (10, 20), so
+# a doorbell or cyber alarm never cuts them short; an interrupt arriving meanwhile is ignored.
+
 # The owl's reminder: interrupts the rotation every night around midnight.
 [[override]]
 path = "duolingo.html"
 when = { from = "23:53", until = "00:00:30" }   # overnight
+priority = 30
 
 # 13:12: the clock stops and turns into All Colours Are Beautiful.
 [[override]]
 path = "all-colours.html"
 when = { from = "13:11:40", until = "13:13:30" }
+priority = 30
 
 # Someone rang: on all screens when triggered, not in the rotation (deepsplay ADR 32).
 #   curl -X POST -H "Authorization: Bearer $TOKEN" "http://<host>:4000/c/<config>/interrupts/doorbell?who=Ada"
