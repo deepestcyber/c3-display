@@ -25,10 +25,18 @@ default     = 0
 min         = 0
 description = "Streak in days to put at stake; 0 leaves it out."
 
-[params.at]
+[params.start]
 type        = "string"
 default     = ""
 description = "For testing: start the clock at this time (HH:MM or HH:MM:SS) and let it run from there; empty: the real time."
+
+[[variants]]
+label = "Test: 2 minutes before midnight"
+query = "start=23:58:00"
+
+[[variants]]
+label = "Test: 5 seconds before midnight"
+query = "start=23:59:55"
 </script>
 <script src="/lib/v1/deepsplay.js"></script>
 <style>
@@ -204,13 +212,13 @@ description = "For testing: start the clock at this time (HH:MM or HH:MM:SS) and
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: P.tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   })
-  // ?at=23:58 starts a test clock at that time, running from page load.
-  const at = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(P.at || '')
-  const atStart = at ? +at[1] * 3600 + +at[2] * 60 + +(at[3] || 0) : null
+  // ?start=23:58 starts a test clock at that time, running from page load.
+  const start = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(P.start || '')
+  const startSec = start ? +start[1] * 3600 + +start[2] * 60 + +(start[3] || 0) : null
   const loaded = Date.now()
   function untilMidnight() {
-    if (atStart !== null) {
-      const now = (atStart + Math.floor((Date.now() - loaded) / 1000)) % 86400
+    if (startSec !== null) {
+      const now = (startSec + Math.floor((Date.now() - loaded) / 1000)) % 86400
       return 86400 - now
     }
     const p = Object.fromEntries(parts.formatToParts(new Date()).map(x => [x.type, x.value]))

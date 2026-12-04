@@ -108,19 +108,19 @@ uses = ["cyberalarm"]
 
 # The owl's reminder: interrupts the rotation every night around midnight.
 [[override]]
-path = "duolingo.html"
+path = "overrides/duolingo.html"
 when = { from = "23:53", until = "00:00:30" }   # overnight
 priority = 30
 
 # 13:12: the clock stops and turns into All Colours Are Beautiful.
 [[override]]
-path = "all-colours.html"
+path = "overrides/all-colours.html"
 when = { from = "13:11:40", until = "13:13:30" }
 priority = 30
 
 # 23:05: the clock stops and melts into the seal with the pyramid and the eye.
 [[override]]
-path = "annuit-coeptis.html"
+path = "overrides/annuit-coeptis.html"
 when = { from = "23:04:40", until = "23:06:30" }
 priority = 30
 
