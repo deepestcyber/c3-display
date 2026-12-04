@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en" data-theme="dc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latest cyber alarms</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "The latest cyber alarms: when, who reported them, and their level."
+details     = """
+A table of the last cyber alarms, newest on top, with column headings: the level as a
+number with a meter, the date (weekday and ISO date), the time, how long ago, and the
+reporter. Rows are striped so they are easy to follow across. Above it, how many alarms
+there were in the last 24 hours.
+
+The data comes from d3: the records of the dataset cyber-alarm-alarms, through the host
+upstream "cyberalarm" (/datasets/cyber-alarm-alarms/records). d3 lists records oldest
+first, so the page asks for the last day, and if that holds fewer than `count` alarms,
+the last week, month, year, then all; it keeps the newest. Fetched again every `every`;
+alarms that are new since the last fetch slide in and flash. Times are shown in the
+screen's local time. A failed request shows its status; the last good list stays.
+
+Fixed to the Deep Cyber theme with <html data-theme>, so ?theme= is ignored.
+"""
+author      = "kratenko"
+uses        = ["theme"]
+
+[params.count]
+type        = "int"
+default     = 10
+min         = 3
+max         = 30
+description = "How many alarms are listed."
+
+[params.every]
+type        = "duration"
+default     = "30s"
+min         = "5s"
+description = "Time between two requests."
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  /* the colours of the Deep Cyber logo */
+  :root {
+    --dc-white: #fcfcfc; --dc-light: #6a97ff; --dc-blue: #6171ff;
+    --dc-electric: #0058ff; --dc-deep: #00309e; --dc-navy: #00084a;
+    --faint: rgba(252, 252, 252, 0.55);
+  }
+  body {
+    background: #000; color: var(--dc-white); overflow: hidden;
+    background-image: radial-gradient(ellipse 90% 60% at 50% 110%, rgba(97, 113, 255, 0.28), rgba(0, 8, 74, 0) 70%);
+  }
+  .page {
+    position: fixed; inset: var(--margin);
+    display: grid; grid-template-rows: auto 1fr auto; gap: 3vmin;
+    /* one column as wide as the table, centred; the heading lines up with the table */
+    grid-template-columns: minmax(0, max-content); justify-content: center;
+  }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1vmin 5vmin; }
+  h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 6vmin; line-height: 1; }
+  .summary { font-family: var(--font-ui); font-size: 3.4vmin; color: rgba(252, 252, 252, 0.75); }
+  .summary b { color: var(--dc-white); font-weight: 700; }
+
+  /* the table: a heading row, then one row per alarm; the alarm rows share the height.
+     The columns are as wide as their content and shared by all rows (subgrid), so the
+     values sit close together; the table as a whole is centred on the screen. */
+  .table {
+    min-height: 0; display: grid; align-content: start;
+    grid-template-columns: auto auto auto auto minmax(0, max-content);
+    grid-template-rows: auto;
+    grid-auto-rows: var(--rowh);
+    font-family: var(--font-ui); font-size: var(--fs); white-space: nowrap; column-gap: 1.3em;
+  }
+  .row, .head {
+    grid-column: 1 / -1; display: grid; grid-template-columns: subgrid;
+    align-items: center; padding: 0 0.6em;
+  }
+  /* the headings are smaller, but the row keeps the table's font size, so gaps and
+     padding are the same as in the alarm rows and the headings sit over their values */
+  .head {
+    color: var(--faint); padding-bottom: 0.3em;
+    border-bottom: 1px solid rgba(97, 113, 255, 0.45);
+  }
+  .head span { font-size: 0.6em; }
+  .head .r { text-align: right; }
+  .row { border-bottom: 1px solid rgba(97, 113, 255, 0.16); }
+  .row:nth-child(odd) { background: rgba(97, 113, 255, 0.08); }
+  /* number and meter in fixed columns, so the meter has the same place and size in every row */
+  .level { display: grid; grid-template-columns: 1.75em 0.8em; column-gap: 0.3em; align-items: center; }
+  .level b {
+    font-family: var(--font-display); font-weight: 800; font-size: 1.35em; line-height: 1;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
+  /* a meter of six cells, lit up to the level; as high as the digits */
+  .meter { display: flex; flex-direction: column-reverse; gap: 0.08em; height: 1em; margin-top: -0.08em; }
+  .meter i { flex: 1; border-radius: 0.08em; background: rgba(97, 113, 255, 0.16); }
+  .meter i.on { background: var(--dc-light); box-shadow: 0 0 0.3em rgba(106, 151, 255, 0.6); }
+  .row[data-level="high"] .meter i.on { background: var(--dc-white); box-shadow: 0 0 0.35em rgba(252, 252, 252, 0.7); }
+  .row[data-level="high"] .level b { text-shadow: 0 0 0.25em rgba(106, 151, 255, 0.9); }
+  .date { color: var(--faint); font-variant-numeric: tabular-nums; }
+  .date .wd { display: inline-block; min-width: 1.9em; }
+  .time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.92em; }
+  .ago { color: var(--faint); text-align: right; font-variant-numeric: tabular-nums; }
+  .reporter { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+
+  /* a new alarm slides in and flashes */
+  .row.new { animation: arrive 1.6s ease-out; }
+  @keyframes arrive {
+    0%   { transform: translateX(-4vmin); opacity: 0; background: rgba(97, 113, 255, 0.55); }
+    25%  { transform: none; opacity: 1; background: rgba(97, 113, 255, 0.45); }
+    100% { background: transparent; }
+  }
+
+  .empty { grid-column: 1 / -1; font-size: 0.8em; color: var(--faint); padding: 0.6em; }
+  .error { font-family: var(--font-mono); font-size: 2.2vmin; color: var(--dc-light); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Latest cyber alarms</h1>
+    <span class="summary" id="summary"></span>
+  </header>
+  <div class="table" id="list"></div>
+  <div class="error" id="error"></div>
+</div>
+<script>
+(() => {
+  'use strict'
+  const P = Deepsplay.params()
+  const $ = id => document.getElementById(id)
+  const DAY = 86400e3
+  const WINDOWS = [1, 7, 30, 365, null] // days back; null: all
+  const LEVELS = 6 // cells of the meter; higher levels fill it
+  const list = $('list')
+  let alarms = []          // [{ at: Date, level, reporter, key }], newest first
+  let known = null         // keys shown before, to find new alarms
+  let lastDay = 0          // alarms in the last 24 hours
+
+  // All records since `from` (or all), following the cursor; only the newest `keep` stay.
+  async function since(from, keep) {
+    let rows = []
+    let cursor = null
+    for (let page = 0; page < 50; page++) {
+      const q = new URLSearchParams({ limit: '1000' })
+      if (from) q.set('from', from.toISOString())
+      if (cursor) q.set('after', cursor)
+      const res = await fetch(Deepsplay.api('cyberalarm', `/datasets/cyber-alarm-alarms/records?${q}`), { cache: 'no-store' })
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).trim()}`)
+      const body = await res.json()
+      rows = rows.concat(body.data || []).slice(-keep)
+      cursor = body.next_cursor
+      if (!cursor) break
+    }
+    return rows
+  }
+
+  async function load() {
+    try {
+      const now = Date.now()
+      let rows = []
+      for (const days of WINDOWS) {
+        rows = await since(days ? new Date(now - days * DAY) : null, Math.max(P.count, 1000))
+        if (days === 1) lastDay = rows.length
+        if (rows.length >= P.count) break
+      }
+      alarms = rows.slice(-P.count).reverse().map(r => {
+        const d = r.data || {}
+        const at = new Date(d.timestamp || r.time)
+        return { at, level: d.level, reporter: d.reporter || r.device || '?', key: `${r.time}|${d.reporter}|${d.level}` }
+      })
+      $('error').textContent = ''
+      render()
+    } catch (e) {
+      $('error').textContent = String(e.message || e)
+    }
+  }
+
+  const pad = n => String(n).padStart(2, '0')
+  function ago(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000))
+    if (s < 60) return `${s}s`
+    if (s < 3600) return `${Math.floor(s / 60)}m`
+    if (s < DAY / 1000) return `${Math.floor(s / 3600)}h ${pad(Math.floor(s / 60) % 60)}m`
+    return `${Math.floor(s / 86400)}d`
+  }
+
+  function render() {
+    // sizes: the rows share the list's height
+    const rowH = list.clientHeight / (P.count + 0.6) // the heading takes about 0.6 rows
+    const fs = Math.min(rowH * 0.42, innerWidth / 34)
+    list.style.setProperty('--fs', `${fs}px`)
+    list.style.setProperty('--rowh', `${(list.clientHeight - fs * 1.2) / P.count}px`)
+
+    const fresh = known === null ? new Set() : new Set(alarms.map(a => a.key).filter(k => !known.has(k)))
+    known = new Set(alarms.map(a => a.key))
+    list.replaceChildren()
+    const head = document.createElement('div')
+    head.className = 'head'
+    head.innerHTML = '<span>Level</span><span>Date</span><span>Time</span><span class="r">Ago</span><span>Reporter</span>'
+    list.append(head)
+    if (!alarms.length) {
+      const e = document.createElement('div')
+      e.className = 'empty'
+      e.textContent = 'No cyber alarms yet.'
+      list.append(e)
+    }
+    for (const a of alarms) {
+      const row = document.createElement('div')
+      row.className = 'row' + (fresh.has(a.key) ? ' new' : '')
+      if ((a.level ?? 0) >= 3) row.dataset.level = 'high'
+      const level = Number.isFinite(a.level) ? a.level : '?'
+      const lit = Math.min(LEVELS, Number.isFinite(a.level) ? a.level : 0)
+      row.innerHTML =
+        `<span class="level"><b></b><span class="meter">${'<i></i>'.repeat(LEVELS)}</span></span>` +
+        '<span class="date"></span><span class="time"></span><span class="ago"></span><span class="reporter"></span>'
+      row.querySelector('.level b').textContent = level
+      row.querySelectorAll('.meter i').forEach((i, n) => i.classList.toggle('on', n < lit))
+      const date = row.querySelector('.date')
+      const wd = document.createElement('span')
+      wd.className = 'wd'
+      wd.textContent = a.at.toLocaleDateString('en-GB', { weekday: 'short' })
+      date.append(wd, ` ${a.at.getFullYear()}-${pad(a.at.getMonth() + 1)}-${pad(a.at.getDate())}`)
+      row.querySelector('.time').textContent = `${pad(a.at.getHours())}:${pad(a.at.getMinutes())}:${pad(a.at.getSeconds())}`
+      row.querySelector('.reporter').textContent = a.reporter
+      row.querySelector('.reporter').title = a.reporter
+      row.dataset.at = a.at.getTime()
+      list.append(row)
+    }
+    tick()
+    const day = lastDay >= P.count ? `<b>${lastDay}</b>` : `<b>${alarms.filter(a => Date.now() - a.at < DAY).length}</b>`
+    $('summary').innerHTML = `${day} in the last 24 hours`
+  }
+
+  // "ago" counts on between fetches
+  function tick() {
+    const now = Date.now()
+    for (const row of list.querySelectorAll('.row')) row.querySelector('.ago').textContent = ago(now - +row.dataset.at)
+  }
+
+  Theme.ready.then(() => {
+    load()
+    setInterval(load, P.every)
+    setInterval(tick, 1000)
+    addEventListener('resize', render)
+  })
+})()
+</script>
+</body>
+</html>

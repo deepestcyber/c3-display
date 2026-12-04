@@ -103,6 +103,10 @@ uses = ["cyberalarm"]
 path = "cyber-alarm-history.html"
 uses = ["cyberalarm"]
 
+[[page]]
+path = "cyber-alarm-latest.html"
+uses = ["cyberalarm"]
+
 # The easter eggs (overrides) have a higher priority than the interrupts (10, 20), so
 # a doorbell or cyber alarm never cuts them short; an interrupt arriving meanwhile is ignored.
 
