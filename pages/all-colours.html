@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en" data-theme="dc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All Colours</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "A big digital clock that stops at 13:12:00, turns 1312 into ACAB and reveals All Colours Are Beautiful in rainbow colours."
+details     = """
+Meant as an override around 13:12. The clock counts up (24 hours, HH:MM:SS) in the deep cyber
+look. At `at` it stops: the seconds and colons fade, the view zooms in on 1312, the digits
+morph into ACAB, and the letters move apart while the view zooms out, revealing
+"All Colours Are Beautiful". Then the letters and the whole design change to moving rainbow
+colours, which stay until the override ends (or, with done = true, for `hold`).
+
+Loaded within the minute of `at` (13:12:00 to 13:12:59 by default, e.g. a screen that
+reconnects late), it starts at the stop right away; later, the clock only counts until `at`
+comes again.
+
+For testing, `start` sets the time the clock shows when the page loads, e.g.
+?start=13:11:55 plays the whole sequence after five seconds.
+"""
+author      = "kratenko"
+uses = ["theme"]
+
+[params.start]
+type        = "string"
+description = "Time the clock shows when the page loads (HH:MM or HH:MM:SS), for testing; default: the real time."
+
+[params.at]
+type        = "string"
+default     = "13:12:00"
+description = "Time at which the clock stops and the sequence starts (HH:MM or HH:MM:SS)."
+
+[params.tz]
+type        = "string"
+default     = "Europe/Berlin"
+description = "Time zone of the real time."
+
+[params.done]
+type        = "bool"
+default     = false
+description = "End the display time with Deepsplay.done() once the rainbow has been shown for hold."
+
+[params.hold]
+type        = "duration"
+default     = "30s"
+description = "How long the rainbow is shown before done() (only with done = true)."
+
+[[variants]]
+label = "Test: the sequence after 5 seconds"
+query = "start=13:11:55"
+
+[[variants]]
+label = "Test: at once"
+query = "start=13:12:00"
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  body { font-family: var(--font-display); font-weight: 700; }
+
+  /* deep cyber: a faint grid behind everything, zoomed with the view */
+  .grid {
+    position: fixed; inset: -10%;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 7vmin 7vmin; background-position: center;
+    opacity: 0.35;
+    -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 20%, transparent 75%);
+    will-change: transform;
+  }
+
+  /* the rainbow design, faded in at the end: turning colours, darkened at the edges */
+  .rainbow { position: fixed; inset: 0; opacity: 0; overflow: hidden; }
+  .rainbow::before {
+    content: ""; position: absolute; inset: -50%;
+    background: conic-gradient(from 0deg,
+      hsl(0 95% 45%), hsl(40 95% 45%), hsl(70 95% 42%), hsl(140 85% 38%), hsl(190 95% 42%),
+      hsl(230 90% 50%), hsl(280 90% 48%), hsl(320 95% 48%), hsl(360 95% 45%));
+    filter: blur(8vmin) saturate(1.2);
+    animation: turn 18s linear infinite;
+  }
+  .rainbow::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 7vmin),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 7vmin),
+      radial-gradient(ellipse 75% 65% at 50% 50%, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.6));
+    animation: drift 9s linear infinite;
+  }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  @keyframes drift { to { background-position: 7vmin 7vmin, 7vmin 7vmin, 0 0; } }
+
+  /* the clock */
+  .clock {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    white-space: pre; font-variant-numeric: tabular-nums; color: var(--ink);
+  }
+  .clock .ch, .g span, .final span {
+    display: inline-block; line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .clock .ch {
+    text-shadow: 0 0 0.04em var(--glow), 0 0 0.15em var(--glow);
+    transition: opacity 0.8s ease, transform 0.8s ease, filter 0.8s ease;
+  }
+  .clock .ch.gone { opacity: 0; transform: scale(0.6); filter: blur(0.05em); }
+  .clock.frozen .ch { animation: stop 0.6s ease-out; }
+  @keyframes stop {
+    0%   { text-shadow: 0 0 0.04em var(--glow), 0 0 0.15em var(--glow); }
+    30%  { text-shadow: 0 0 0.06em #fff, 0 0 0.4em var(--accent), 0 0 0.8em var(--glow); }
+    100% { text-shadow: 0 0 0.04em var(--glow), 0 0 0.15em var(--glow); }
+  }
+
+  /* the four digits once the clock has stopped: placed by their centre and scale */
+  .glyphs { position: fixed; inset: 0; pointer-events: none; }
+  /* a box around the glyph (filters need one), its centre at the origin before scaling */
+  .g {
+    position: absolute; left: 0; top: 0; width: 280px; height: 320px; margin: -160px 0 0 -140px;
+    transform-origin: 140px 160px; will-change: transform; color: var(--ink);
+  }
+  .g span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: pre; }
+
+  /* measuring and the final words */
+  .final {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; white-space: pre; pointer-events: none;
+  }
+  .final.measure { visibility: hidden; }
+  .final .line { display: block; line-height: 1.05; }
+  .final .rest { color: var(--accent-soft); opacity: 0; text-shadow: 0 0 0.04em var(--glow), 0 0 0.15em var(--glow); }
+  .final .ini { opacity: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <!-- alpha threshold: blurred shapes melt into each other with sharp edges (the morph) -->
+  <filter id="goo" x="-50%" y="-50%" width="200%" height="200%"><feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 255 -140"/></filter>
+</svg>
+<div class="grid" id="grid"></div>
+<div class="rainbow" id="rainbow"></div>
+<div class="clock" id="clock"></div>
+<div class="final" id="final"></div>
+<div class="glyphs" id="glyphs"></div>
+<div class="final measure" id="measure"></div>
+
+<script>
+(() => {
+  'use strict'
+  const P = Deepsplay.params()
+  const el = id => document.getElementById(id)
+  const BASE = 200 // font size of the glyphs at scale 1, in px
+  const LATE = 60 // seconds after `at` in which a loaded page starts at the stop at once
+  const WORDS = ['All', 'Colours', 'Are', 'Beautiful']
+  const LAYOUTS = [
+    [WORDS],
+    [WORDS.slice(0, 2), WORDS.slice(2)],
+    WORDS.map(w => [w]),
+  ]
+
+  // ---------- time ----------
+
+  const parseTime = text => {
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec((text || '').trim())
+    if (!m || +m[1] > 23 || +m[2] > 59 || +(m[3] || 0) > 59) return null
+    return +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0)
+  }
+  const pad = n => String(n).padStart(2, '0')
+  const format = sec => `${pad(Math.floor(sec / 3600))}:${pad(Math.floor(sec / 60) % 60)}:${pad(sec % 60)}`
+
+  const atSec = parseTime(P.at) ?? parseTime('13:12:00')
+  const startSec = parseTime(P.start)
+  const t0 = performance.now()
+
+  // Seconds of the day in the time zone, at page load.
+  function realSecondsNow() {
+    const o = {}
+    const fmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone: P.tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    })
+    for (const p of fmt.formatToParts(new Date())) o[p.type] = p.value
+    return +o.hour * 3600 + +o.minute * 60 + +o.second + (Date.now() % 1000) / 1000
+  }
+  // The clock runs from the real time or from `start`, with the page's own timer.
+  const loadSec = startSec ?? realSecondsNow()
+  const clockSec = () => (loadSec + (performance.now() - t0) / 1000) % 86400
+
+  // ---------- the clock ----------
+
+  const clock = el('clock')
+  let chars = []
+  function buildClock(text) {
+    clock.textContent = ''
+    chars = [...text].map(c => {
+      const s = document.createElement('span')
+      s.className = 'ch'
+      s.textContent = c
+      clock.append(s)
+      return s
+    })
+    fitClock()
+  }
+  function fitClock() {
+    clock.style.fontSize = '100px'
+    const w = chars.reduce((sum, c) => sum + c.getBoundingClientRect().width, 0) || 500
+    const size = Math.min(100 * (innerWidth * 0.88) / w, innerHeight * 0.55)
+    clock.style.fontSize = `${size}px`
+  }
+
+  // ---------- animation ----------
+
+  const ease = p => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2)
+  const lerp = (a, b, p) => a + (b - a) * p
+  const clamp01 = p => Math.max(0, Math.min(1, p))
+  let steps = []
+  let seqStart = null
+  // A step runs fn(p) with p from 0 to 1 over dur seconds; with dur 0, once.
+  const step = (from, dur, fn) => steps.push({ from, dur, fn, done: false })
+
+  const centre = node => {
+    const r = node.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }
+
+  // Lays out text in the hidden measuring box and returns the centres of its spans.
+  function measure(lines, size, spacing = 0) {
+    const box = el('measure')
+    box.textContent = ''
+    box.style.fontSize = `${size}px`
+    box.style.letterSpacing = `${spacing}em`
+    const spans = []
+    for (const words of lines) {
+      const line = document.createElement('div')
+      line.className = 'line'
+      words.forEach((word, i) => {
+        if (i > 0) line.append(' ')
+        for (const c of word) {
+          const s = document.createElement('span')
+          s.textContent = c
+          line.append(s)
+          spans.push(s)
+        }
+      })
+      box.append(line)
+    }
+    const r = box.getBoundingClientRect()
+    let w = 0, h = 0
+    for (const line of box.children) {
+      const lr = line.getBoundingClientRect()
+      w = Math.max(w, lr.width)
+      h += lr.height
+    }
+    return { centres: spans.map(centre), w, h, rect: r }
+  }
+  const fitSize = (lines, fw, fh) => {
+    const m = measure(lines, 100)
+    return 100 * Math.min((innerWidth * fw) / m.w, (innerHeight * fh) / m.h)
+  }
+
+  // The glyphs: a digit and the letter it becomes, placed by centre and scale.
+  const glyphs = []
+  function makeGlyph(digit, letter, at, size) {
+    const g = document.createElement('div')
+    g.className = 'g'
+    const from = document.createElement('span')
+    from.textContent = digit
+    const to = document.createElement('span')
+    to.textContent = letter
+    to.style.opacity = 0
+    g.append(from, to)
+    el('glyphs').append(g)
+    const glyph = { g, from, to, x: at.x, y: at.y, s: size / BASE }
+    for (const s of [from, to]) s.style.fontSize = `${BASE}px`
+    place(glyph)
+    setGoo(glyph, false)
+    glyphs.push(glyph)
+    return glyph
+  }
+  const place = gl => { gl.g.style.transform = `translate(${gl.x}px, ${gl.y}px) scale(${gl.s})` }
+
+  // The glow of a glyph, as a filter in its own units (font size BASE), so it looks like the
+  // clock's text-shadow (0.04em, 0.15em). The morph adds the threshold filter before it, per
+  // glyph, so neighbours never melt into each other.
+  const glowFilter = (glow, alpha = 0.55, shade = 0) =>
+    `drop-shadow(0 0 ${0.04 * BASE}px rgba(${glow}, 0.9)) ` +
+    `drop-shadow(0 0 ${0.15 * BASE}px rgba(${glow}, ${alpha}))` +
+    (shade > 0 ? ` drop-shadow(0 ${0.02 * BASE}px ${0.05 * BASE}px rgba(0, 0, 0, ${shade}))` : '')
+  const setGoo = (gl, on) => {
+    const glow = glowColour.slice(0, 3).map(v => v | 0).join(', ')
+    gl.g.style.filter = (on ? 'url(#goo) ' : '') + glowFilter(glow)
+  }
+
+  // Morph (the "goo" filter melts the blurred shapes): f from 0 (digit) to 1 (letter).
+  function morph(gl, f) {
+    const blur = (x, max) => (x <= 0 ? max : Math.min(8 / x - 8, max))
+    gl.to.style.filter = f >= 1 ? '' : `blur(${blur(f, 60)}px)`
+    gl.to.style.opacity = f ** 0.4
+    gl.from.style.filter = f <= 0 ? '' : `blur(${blur(1 - f, 60)}px)`
+    gl.from.style.opacity = (1 - f) ** 0.4
+  }
+
+  // ---------- colours ----------
+
+  const rgb = c => `rgb(${c[0] | 0}, ${c[1] | 0}, ${c[2] | 0})`
+  const hsl = (h, s, l) => {
+    const k = n => (n + h / 30) % 12
+    const a = s * Math.min(l, 1 - l)
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))
+    return [f(0) * 255, f(8) * 255, f(4) * 255]
+  }
+  const mix = (a, b, p) => [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p)]
+  let coloured = [] // {node, x, base} for every letter of the final words
+  let rainbow = 0   // 0: deep cyber colours, 1: rainbow
+  let glowColour = null
+
+  function paint(now) {
+    const t = now / 1000
+    for (const c of coloured) {
+      const hue = (c.x / innerWidth) * 300 - t * 70
+      const col = mix(c.base, hsl(((hue % 360) + 360) % 360, 1, 0.62), rainbow)
+      const glow = mix(glowColour, col, rainbow).map(v => v | 0).join(', ')
+      c.node.style.color = rgb(col)
+      if (c.glyph) {
+        c.glyph.style.filter = glowFilter(glow, 0.55 + 0.25 * rainbow, 0.5 * rainbow)
+        continue
+      }
+      c.node.style.textShadow =
+        `0 0 0.04em rgba(${glow}, 0.9), ` +
+        `0 0 0.18em rgba(${glow}, ${0.55 + 0.25 * rainbow}), ` +
+        `0 0.02em 0.05em rgba(0, 0, 0, ${0.5 * rainbow})`
+    }
+  }
+
+  // ---------- the sequence ----------
+
+  let finalLines = null
+  let finalSize = 0
+
+  function startSequence() {
+    if (seqStart !== null) return
+    buildClock(format(atSec))
+    clock.classList.add('frozen')
+    seqStart = performance.now()
+
+    const digitIdx = [0, 1, 3, 4]
+    const digits = digitIdx.map(i => chars[i].textContent)
+    const clockSize = parseFloat(clock.style.fontSize)
+    const letters = ['A', 'C', 'A', 'B']
+
+    // 1312 centred, large (zoom in)
+    const bigSize = fitSize([[digits.join('')]], 0.72, 0.6)
+    const big = measure([[digits.join('')]], bigSize).centres
+    // ACAB at the same size, spaced as letters with some air, so they never touch while morphing
+    const acab = measure([[letters.join('')]], bigSize, 0.12).centres
+    // the final words
+    let best = null
+    for (const lines of LAYOUTS) {
+      const size = fitSize(lines, 0.9, 0.72)
+      if (!best || size > best.size) best = { lines, size }
+    }
+    finalLines = best.lines
+    finalSize = best.size
+
+    let gls = []
+    step(0.6, 0, () => {
+      gls = digitIdx.map((i, n) => makeGlyph(digits[n], letters[n], centre(chars[i]), clockSize))
+      for (const i of digitIdx) chars[i].style.visibility = 'hidden'
+    })
+    // seconds and colons fade
+    step(0.7, 0, () => { for (const i of [2, 5, 6, 7]) chars[i].classList.add('gone') })
+    // zoom in on 1312
+    const from = []
+    step(1.2, 1.6, p => {
+      if (!from.length) gls.forEach(g => from.push({ x: g.x, y: g.y, s: g.s }))
+      const e = ease(p)
+      gls.forEach((g, n) => {
+        g.x = lerp(from[n].x, big[n].x, e)
+        g.y = lerp(from[n].y, big[n].y, e)
+        g.s = lerp(from[n].s, bigSize / BASE, e)
+        place(g)
+      })
+      el('grid').style.transform = `scale(${lerp(1, 1.6, e)})`
+    })
+    // morph the digits into ACAB, moving them to the spacing of the letters meanwhile
+    // (the spacing leads a little: the wider letters get their room before they appear)
+    step(3.1, 0, () => gls.forEach(g => setGoo(g, true)))
+    const fromAcab = []
+    step(2.9, 1.9, p => {
+      if (!fromAcab.length) gls.forEach(g => fromAcab.push(g.x))
+      gls.forEach((g, n) => {
+        morph(g, clamp01((p - 0.25) / 0.75 * 1.25 - n * 0.08))
+        g.x = lerp(fromAcab[n], acab[n].x, ease(clamp01(p / 0.7)))
+        place(g)
+      })
+    })
+    step(4.75, 0, () => {
+      gls.forEach(g => { morph(g, 1); setGoo(g, false); g.from.remove() })
+      coloured = gls.map(g => ({ node: g.to, glyph: g.g, x: g.x, base: Theme.color('--ink') }))
+    })
+    // apart, zooming out: to the initials of the words
+    let target = null
+    const fromSpread = []
+    step(5.2, 2.0, p => {
+      if (!target) {
+        target = showFinal()
+        gls.forEach(g => fromSpread.push({ x: g.x, y: g.y, s: g.s }))
+      }
+      const e = ease(p)
+      gls.forEach((g, n) => {
+        g.x = lerp(fromSpread[n].x, target.initials[n].x, e)
+        g.y = lerp(fromSpread[n].y, target.initials[n].y, e)
+        g.s = lerp(fromSpread[n].s, finalSize / BASE, e)
+        place(g)
+        coloured[n].x = g.x
+      })
+      el('grid').style.transform = `scale(${lerp(1.6, 1, e)})`
+    })
+    // the rest of the words appear, letter by letter from each initial
+    step(6.8, 1.8, p => {
+      for (const word of target.rest) {
+        word.forEach((s, i) => {
+          const q = clamp01((p * (word.length + 4) - i) / 4)
+          s.style.opacity = q
+          s.style.transform = `translateX(${(1 - ease(q)) * -0.35}em)`
+        })
+      }
+    })
+    // rainbow: letters and design
+    step(9.1, 2.4, p => {
+      rainbow = ease(p)
+      el('rainbow').style.opacity = rainbow
+      el('grid').style.opacity = 0.35 * (1 - rainbow)
+    })
+    if (P.done) step(11.5 + P.hold / 1000, 0, () => Deepsplay.done())
+  }
+
+  // Shows the final words (initials hidden, the glyphs take their places) and returns the
+  // centres of the initials and the spans of the other letters, per word.
+  function showFinal() {
+    const box = el('final')
+    box.textContent = ''
+    box.style.fontSize = `${finalSize}px`
+    const initials = []
+    const rest = []
+    const ink = Theme.color('--accent-soft')
+    for (const words of finalLines) {
+      const line = document.createElement('div')
+      line.className = 'line'
+      words.forEach((word, i) => {
+        if (i > 0) line.append(' ')
+        const spans = []
+        ;[...word].forEach((c, j) => {
+          const s = document.createElement('span')
+          s.textContent = c
+          s.className = j === 0 ? 'ini' : 'rest'
+          line.append(s)
+          if (j === 0) initials.push(s)
+          else spans.push(s)
+        })
+        rest.push(spans)
+      })
+      box.append(line)
+    }
+    for (const word of rest) for (const s of word) coloured.push({ node: s, x: centre(s).x, base: ink })
+    return { initials: initials.map(centre), initialNodes: initials, rest }
+  }
+
+  // After the sequence, a resized screen gets the final layout again.
+  function relayout() {
+    if (seqStart === null) return fitClock()
+    if ((performance.now() - seqStart) / 1000 < 8.7) return
+    let best = null
+    for (const lines of LAYOUTS) {
+      const size = fitSize(lines, 0.9, 0.72)
+      if (!best || size > best.size) best = { lines, size }
+    }
+    finalLines = best.lines
+    finalSize = best.size
+    const kept = coloured.slice(0, glyphs.length)
+    coloured = kept
+    const target = showFinal()
+    for (const word of target.rest) for (const s of word) s.style.opacity = 1
+    glyphs.forEach((g, n) => {
+      g.x = target.initials[n].x
+      g.y = target.initials[n].y
+      g.s = finalSize / BASE
+      place(g)
+      coloured[n].x = g.x
+    })
+  }
+
+  // ---------- loop ----------
+
+  let last = null
+  function frame(now) {
+    if (seqStart === null) {
+      const sec = clockSec()
+      const whole = Math.floor(sec)
+      // passed `at` since the last frame (also over midnight)
+      const passed = last !== null && ((last < atSec && sec >= atSec) || (last > sec && atSec <= sec))
+      if (passed) startSequence()
+      else if (whole !== Math.floor(last ?? -1)) {
+        const text = format(whole)
+        if (chars.length !== 8) buildClock(text)
+        else [...text].forEach((c, i) => { if (chars[i].textContent !== c) chars[i].textContent = c })
+      }
+      last = sec
+    }
+    if (seqStart !== null) {
+      const t = (now - seqStart) / 1000
+      for (const s of steps) {
+        if (s.done || t < s.from) continue
+        const p = s.dur > 0 ? clamp01((t - s.from) / s.dur) : 1
+        s.fn(p)
+        if (p >= 1) s.done = true
+      }
+      if (coloured.length) paint(now)
+    }
+    requestAnimationFrame(frame)
+  }
+
+  addEventListener('resize', relayout)
+  Theme.ready.then(() => {
+    glowColour = Theme.color('--glow')
+    const sec = clockSec()
+    const late = (sec - atSec + 86400) % 86400
+    if (late < LATE) startSequence()
+    else buildClock(format(Math.floor(sec)))
+    requestAnimationFrame(frame)
+  })
+})()
+</script>
+</body>
+</html>
