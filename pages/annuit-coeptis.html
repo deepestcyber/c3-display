@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en" data-theme="dc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annuit Coeptis</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "A big digital clock that stops at 23:05:00, zooms in on 23:05 and morphs it into the seal with the pyramid and the eye."
+details     = """
+Meant as an override around 23:05. The clock counts up (24 hours, HH:MM:SS) in the deep cyber
+look. At `at` it stops: the seconds fade, the view zooms in on 23:05 (colon kept), and the
+time melts into the reverse of the Great Seal (Annuit Coeptis, the pyramid with the eye).
+Its glow turns golden and rays turn slowly behind it, until the override ends (or, with
+done = true, for `hold`).
+
+Loaded within the minute of `at` (a screen that reconnects late), it starts at the stop right
+away; later, the clock only counts until `at` comes again.
+
+For testing, `start` sets the time the clock shows when the page loads, e.g.
+?start=23:04:55 plays the whole sequence after five seconds.
+"""
+author      = "kratenko"
+credits     = "Reverse of the Great Seal of the United States, coloured engraving"
+uses = ["theme"]
+
+[params.start]
+type        = "string"
+description = "Time the clock shows when the page loads (HH:MM or HH:MM:SS), for testing; default: the real time."
+
+[params.at]
+type        = "string"
+default     = "23:05:00"
+description = "Time at which the clock stops and the sequence starts (HH:MM or HH:MM:SS)."
+
+[params.tz]
+type        = "string"
+default     = "Europe/Berlin"
+description = "Time zone of the real time."
+
+[params.done]
+type        = "bool"
+default     = false
+description = "End the display time with Deepsplay.done() once the seal has been shown for hold."
+
+[params.hold]
+type        = "duration"
+default     = "30s"
+description = "How long the seal is shown before done() (only with done = true)."
+
+[[variants]]
+label = "Test: the sequence after 5 seconds"
+query = "start=23:04:55"
+
+[[variants]]
+label = "Test: at once"
+query = "start=23:05:00"
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  body { font-family: var(--font-display); font-weight: 700; }
+
+  /* deep cyber: a faint grid behind everything, zoomed with the view */
+  .grid {
+    position: fixed; inset: -10%;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 7vmin 7vmin; background-position: center;
+    opacity: 0.35;
+    -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 20%, transparent 75%);
+    will-change: transform;
+  }
+
+  /* golden rays behind the seal, faded in at the end */
+  .rays { position: fixed; inset: 0; opacity: 0; overflow: hidden; }
+  .rays::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax;
+    margin: -130vmax 0 0 -130vmax;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 196, 64, 0.16) 0deg 4deg, transparent 4deg 12deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0, transparent 45%);
+    mask-image: radial-gradient(circle, #000 0, transparent 45%);
+    animation: turn 90s linear infinite;
+  }
+  .rays::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 170, 40, 0.22), transparent 55%);
+  }
+  @keyframes turn { to { transform: rotate(1turn); } }
+
+  /* the clock, with the seal in the same element: the morph melts one into the other */
+  .clock {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    white-space: pre; font-variant-numeric: tabular-nums; color: var(--ink);
+    will-change: transform;
+  }
+  .clock .ch { display: inline-block; line-height: 1; transition: opacity 0.8s ease, transform 0.8s ease; }
+  .clock .ch.gone { opacity: 0; transform: scale(0.6); }
+  .clock.frozen .text { animation: stop 0.6s ease-out; }
+  @keyframes stop { 30% { color: #fff; filter: brightness(1.6); } }
+  .clock .text { display: inline-block; }
+  .seal { position: absolute; left: 0; top: 0; opacity: 0; transform: translate(-50%, -50%); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <!-- alpha threshold: blurred shapes melt into each other with sharp edges (the morph) -->
+  <filter id="goo" x="-20%" y="-20%" width="140%" height="140%"><feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 255 -140"/></filter>
+</svg>
+<div class="grid" id="grid"></div>
+<div class="rays" id="rays"></div>
+<div class="clock" id="clock"><span class="text" id="text"></span><img class="seal" id="seal" src="images/annuit-coeptis.png" alt=""></div>
+
+<script>
+(() => {
+  'use strict'
+  const P = Deepsplay.params()
+  const el = id => document.getElementById(id)
+  const LATE = 60 // seconds after `at` in which a loaded page starts at the stop at once
+
+  // ---------- time ----------
+
+  const parseTime = text => {
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec((text || '').trim())
+    if (!m || +m[1] > 23 || +m[2] > 59 || +(m[3] || 0) > 59) return null
+    return +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0)
+  }
+  const pad = n => String(n).padStart(2, '0')
+  const format = sec => `${pad(Math.floor(sec / 3600))}:${pad(Math.floor(sec / 60) % 60)}:${pad(sec % 60)}`
+
+  const atSec = parseTime(P.at) ?? parseTime('23:05:00')
+  const startSec = parseTime(P.start)
+  const t0 = performance.now()
+
+  function realSecondsNow() {
+    const o = {}
+    const fmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone: P.tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    })
+    for (const p of fmt.formatToParts(new Date())) o[p.type] = p.value
+    return +o.hour * 3600 + +o.minute * 60 + +o.second + (Date.now() % 1000) / 1000
+  }
+  const loadSec = startSec ?? realSecondsNow()
+  const clockSec = () => (loadSec + (performance.now() - t0) / 1000) % 86400
+
+  // ---------- the clock ----------
+
+  const clock = el('clock')
+  const text = el('text')
+  let chars = []
+  let glow = null // [r, g, b] of the glow, golden at the end
+
+  function buildClock(value) {
+    text.textContent = ''
+    chars = [...value].map(c => {
+      const s = document.createElement('span')
+      s.className = 'ch'
+      s.textContent = c
+      text.append(s)
+      return s
+    })
+    fitClock()
+  }
+  function fitClock() {
+    clock.style.fontSize = '100px'
+    const w = text.getBoundingClientRect().width || 500
+    clock.style.fontSize = `${Math.min(100 * (innerWidth * 0.88) / w, innerHeight * 0.55)}px`
+  }
+  // The glow as a filter in em, so it grows with the zoom; the morph puts the threshold first.
+  function setFilter(goo, strength = 1) {
+    const c = glow.map(v => v | 0).join(', ')
+    clock.style.filter = (goo ? 'url(#goo) ' : '') +
+      `drop-shadow(0 0 0.04em rgba(${c}, 0.9)) drop-shadow(0 0 0.15em rgba(${c}, ${0.55 * strength}))`
+  }
+
+  // ---------- animation ----------
+
+  const ease = p => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2)
+  const lerp = (a, b, p) => a + (b - a) * p
+  const clamp01 = p => Math.max(0, Math.min(1, p))
+  const steps = []
+  let seqStart = null
+  // A step runs fn(p) with p from 0 to 1 over dur seconds; with dur 0, once.
+  const step = (from, dur, fn) => steps.push({ from, dur, fn, done: false })
+
+  function startSequence() {
+    if (seqStart !== null) return
+    buildClock(format(atSec))
+    clock.classList.add('frozen')
+    seqStart = performance.now()
+
+    // the zoom: "23:05" (without the seconds) to the middle, filling the screen
+    let zoom = null
+    step(0.7, 0, () => {
+      for (const i of [5, 6, 7]) chars[i].classList.add('gone')
+      const a = chars[0].getBoundingClientRect()
+      const b = chars[4].getBoundingClientRect()
+      const w = b.right - a.left
+      const h = b.bottom - a.top
+      const k = Math.min((innerWidth * 0.72) / w, (innerHeight * 0.6) / h)
+      const cx = (a.left + b.right) / 2
+      const cy = (a.top + b.bottom) / 2
+      zoom = { cx, cy, k, dx: innerWidth / 2 - cx, dy: innerHeight / 2 - cy }
+      clock.style.transformOrigin = `${cx}px ${cy}px`
+    })
+    step(1.2, 1.6, p => {
+      const e = ease(p)
+      clock.style.transform = `translate(${zoom.dx * e}px, ${zoom.dy * e}px) scale(${lerp(1, zoom.k, e)})`
+      el('grid').style.transform = `scale(${lerp(1, 1.6, e)})`
+    })
+
+    // the seal, in the clock's own (zoomed) coordinates: centred on the screen, as large as fits
+    const seal = el('seal')
+    step(2.9, 0, () => {
+      const ratio = seal.naturalHeight / seal.naturalWidth || 1
+      const height = Math.min(innerHeight * 0.86, innerWidth * 0.86 * ratio)
+      const size = height / zoom.k
+      seal.style.height = `${size}px`
+      seal.style.width = `${size / ratio}px`
+      seal.style.left = `${zoom.cx + (innerWidth / 2 - zoom.cx - zoom.dx) / zoom.k}px`
+      seal.style.top = `${zoom.cy + (innerHeight / 2 - zoom.cy - zoom.dy) / zoom.k}px`
+      setFilter(true)
+    })
+    // morph: the time blurs away, the seal condenses out of it (the threshold keeps it sharp)
+    const blur = (x, max) => (x <= 0 ? max : Math.min(8 / x - 8, max))
+    // (the time also draws together towards the seal's round shape, the seal grows out of it)
+    step(3.1, 3.0, p => {
+      const f = ease(p)
+      const em = parseFloat(clock.style.fontSize) / 200 // blur relative to the clock's size
+      const tf = clamp01(f * 1.6) // the time goes first
+      text.style.filter = tf <= 0 ? '' : `blur(${blur(1 - tf, 80) * em * 2.5}px)`
+      text.style.opacity = tf >= 1 ? 0 : (1 - tf) ** 0.3
+      text.style.transform = `scale(${lerp(1, 0.55, tf)}, ${lerp(1, 1.3, tf)})`
+      const sf = clamp01((f - 0.2) / 0.8) // the seal follows
+      seal.style.filter = sf >= 1 ? '' : `blur(${blur(sf, 80) * em * 1.5}px)`
+      seal.style.opacity = sf ** 0.4
+      seal.style.transform = `translate(-50%, -50%) scale(${lerp(0.75, 1, sf)})`
+    })
+    step(6.15, 0, () => { text.style.visibility = 'hidden'; setFilter(false) })
+
+    // golden glow and rays
+    const blue = glow.slice()
+    const gold = [255, 190, 70]
+    step(6.4, 2.5, p => {
+      const e = ease(p)
+      glow = blue.map((v, i) => lerp(v, gold[i], e))
+      setFilter(false)
+      el('rays').style.opacity = e
+      el('grid').style.opacity = 0.35 * (1 - e)
+    })
+    // then the glow breathes slowly
+    step(8.9, 1e9, () => {
+      const t = (performance.now() - seqStart) / 1000 - 8.9
+      setFilter(false, 1 + 0.35 * Math.sin(t * 1.4))
+    })
+    if (P.done) step(8.9 + P.hold / 1000, 0, () => Deepsplay.done())
+  }
+
+  // ---------- loop ----------
+
+  let last = null
+  function frame(now) {
+    if (seqStart === null) {
+      const sec = clockSec()
+      const passed = last !== null && ((last < atSec && sec >= atSec) || (last > sec && atSec <= sec))
+      if (passed) startSequence()
+      else if (Math.floor(sec) !== Math.floor(last ?? -1)) {
+        const value = format(Math.floor(sec))
+        if (chars.length !== 8) buildClock(value)
+        else [...value].forEach((c, i) => { if (chars[i].textContent !== c) chars[i].textContent = c })
+      }
+      last = sec
+    }
+    if (seqStart !== null) {
+      const t = (now - seqStart) / 1000
+      for (const s of steps) {
+        if (s.done || t < s.from) continue
+        const p = s.dur > 0 ? clamp01((t - s.from) / s.dur) : 1
+        s.fn(p)
+        if (p >= 1) s.done = true
+      }
+    }
+    requestAnimationFrame(frame)
+  }
+
+  // Before the stop, a resized screen fits the clock again; afterwards the view stays.
+  addEventListener('resize', () => { if (seqStart === null) fitClock() })
+
+  Promise.all([Theme.ready, el('seal').decode().catch(() => {})]).then(() => {
+    glow = Theme.color('--glow').slice(0, 3)
+    setFilter(false)
+    const sec = clockSec()
+    if ((sec - atSec + 86400) % 86400 < LATE) startSequence()
+    else buildClock(format(Math.floor(sec)))
+    requestAnimationFrame(frame)
+  })
+})()
+</script>
+</body>
+</html>

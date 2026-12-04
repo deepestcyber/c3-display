@@ -118,6 +118,12 @@ path = "all-colours.html"
 when = { from = "13:11:40", until = "13:13:30" }
 priority = 30
 
+# 23:05: the clock stops and melts into the seal with the pyramid and the eye.
+[[override]]
+path = "annuit-coeptis.html"
+when = { from = "23:04:40", until = "23:06:30" }
+priority = 30
+
 # Someone rang: on all screens when triggered, not in the rotation (deepsplay ADR 32).
 #   curl -X POST -H "Authorization: Bearer $TOKEN" "http://<host>:4000/c/<config>/interrupts/doorbell?who=Ada"
 # The token: the backend's DEEPSPLAY_TOKEN, or the secret named by interrupt_token in the host
