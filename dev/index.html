@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Catalog · local preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; --bg: #18181b; --panel: #27272a; --line: #3f3f46; --text: #e4e4e7; --dim: #a1a1aa; --accent: #7dd3fc; --bad: #fca5a5; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+  header { display: flex; gap: 16px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+  header .hint { color: var(--dim); font-size: 13px; margin-left: auto; }
+  main { padding: 8px 24px 48px; max-width: 1400px; }
+  a { color: var(--accent); }
+  h2 { margin: 24px 0 4px; }
+  h3 { margin: 28px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  h4 { margin: 16px 0 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 500; }
+  td.num { color: var(--dim); width: 2em; }
+  code, .path, .query, .url { font-family: ui-monospace, monospace; font-size: 13px; }
+  .path, .query, .meta, .note, .dim { color: var(--dim); }
+  .note { font-size: 13px; }
+  .bad { color: var(--bad); }
+  .warnings { color: var(--bad); font-size: 14px; }
+  .tag { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: var(--line); color: var(--dim); font-size: 12px; }
+  .tag.bad { color: var(--bad); }
+  ul.pages { list-style: none; padding: 0; columns: 2 420px; }
+  ul.pages li { break-inside: avoid; padding: 4px 0; }
+  .pre { white-space: pre-wrap; }
+  .button, button { display: inline-block; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; text-decoration: none; cursor: pointer; }
+  .button:hover, button:hover { border-color: var(--accent); }
+  select, input[type=text] { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; font: inherit; }
+  input[type=color] { vertical-align: middle; width: 32px; height: 26px; padding: 0; border: 0; background: none; }
+  form.params { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px 24px; margin: 12px 0; }
+  form.params label { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  form.params input[type=text], form.params select { width: 160px; }
+  .color input[type=text] { width: 120px !important; }
+  .controls { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .controls input[type=text] { width: 110px; }
+  .variants button { margin: 0 6px 6px 0; }
+  .url { word-break: break-all; color: var(--dim); }
+  .preview { width: 100%; }
+  .preview-box { position: relative; overflow: hidden; background: #000; outline: 1px solid var(--line); }
+  .preview-frame { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #000; }
+  details summary { cursor: pointer; color: var(--accent); }
+</style>
+<script src="/lib/v1/deepsplay.js"></script>
+</head>
+<body>
+<header>
+  <h1>Local preview</h1>
+  <label>Manifest <select id="manifest"></select></label>
+  <span class="hint">Files are read anew on every load; deepsplay's server parts are replaced, see dev/README.md</span>
+</header>
+<main id="main"><p class="meta">Reading the repository…</p></main>
+<script type="module" src="./catalog.js"></script>
+</body>
+</html>

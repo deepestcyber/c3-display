@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen · local preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #screen { position: fixed; inset: 0; }
+  .frame {
+    position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+    opacity: 0; transition: opacity 500ms; pointer-events: none;
+  }
+  .frame.shown { opacity: 1; }
+  body.interactive .frame.shown { pointer-events: auto; }
+
+  #overlay {
+    position: fixed; left: 12px; bottom: 12px; z-index: 10; display: flex; gap: 10px; align-items: center;
+    max-width: calc(100vw - 24px); padding: 6px 10px; border-radius: 8px;
+    background: rgba(24, 24, 27, 0.85); color: #f4f4f5; font: 13px/1.3 ui-monospace, monospace;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  }
+  #overlay.collapsed .detail { display: none; }
+  #overlay a, #overlay button { color: inherit; font: inherit; }
+  #overlay button { background: #3f3f46; border: 0; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  #overlay .detail { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  #overlay .url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #overlay .mode { color: #a1a1aa; }
+  #message {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 2em;
+    color: #fca5a5; font: 16px/1.5 ui-monospace, monospace; white-space: pre-wrap;
+  }
+</style>
+<script src="/lib/v1/deepsplay.js"></script>
+</head>
+<body>
+<div id="screen"></div>
+<div id="message"></div>
+<div id="overlay" title="h: hide or show, n or →: next page, i: pages take the mouse">
+  <button type="button" id="toggle">≡</button>
+  <span id="clock">–</span>
+  <button type="button" id="skip" title="Next page (n, →)">⏭</button>
+  <span class="detail">
+    <span class="mode" id="mode"></span>
+    <a class="url" id="url" target="_blank"></a>
+    <a href="#" id="catalog">catalog</a>
+  </span>
+</div>
+
+<script type="module">
+  import { loadRepo, rotationPlan, pinnedPlan } from "./repo.js"
+  import { Rotation } from "./rotation.js"
+
+  const REFRESH = 10000 // the plan is built again while it runs, for changes to the files
+  const query = new URLSearchParams(location.search)
+  const manifest = query.get("manifest") || "screen.toml"
+  const pinned = query.get("page")
+  document.getElementById("catalog").href = `./?manifest=${encodeURIComponent(manifest)}`
+
+  async function plan() {
+    const repo = await loadRepo(manifest)
+    if (repo.screen.error) throw new Error(repo.screen.error)
+    for (const warning of [...repo.warnings, ...repo.screen.warnings]) console.warn("preview:", warning)
+    if (pinned) {
+      document.title = `${pinned} · local preview`
+      return pinnedPlan(repo, pinned)
+    }
+    document.title = `${repo.screen.title || manifest} · local preview`
+    return rotationPlan(repo)
+  }
+
+  function fail(error) {
+    const message = document.getElementById("message")
+    message.textContent = `Cannot show ${manifest}:\n${error.message}`
+    message.style.display = "flex"
+  }
+
+  // ---------- overlay ----------
+  const overlay = document.getElementById("overlay")
+  let shown = null
+  const setCollapsed = collapsed => {
+    overlay.classList.toggle("collapsed", collapsed)
+    localStorage.setItem("deepsplay-dev-overlay-collapsed", collapsed ? "1" : "")
+  }
+  setCollapsed(localStorage.getItem("deepsplay-dev-overlay-collapsed") === "1")
+  const skip = () => window.dispatchEvent(new CustomEvent("deepsplay:skip"))
+  document.getElementById("toggle").onclick = () => setCollapsed(!overlay.classList.contains("collapsed"))
+  document.getElementById("skip").onclick = skip
+
+  function onKey(event) {
+    if (event.key === "h") overlay.style.display = overlay.style.display === "none" ? "" : "none"
+    else if (event.key === "n" || event.key === "ArrowRight") skip()
+    else if (event.key === "i") document.body.classList.toggle("interactive")
+  }
+  window.addEventListener("keydown", onKey)
+
+  window.addEventListener("deepsplay:shown", ({ detail }) => {
+    shown = detail
+    const url = document.getElementById("url")
+    const path = detail.url.replace(/^\/c\/[^/]+\/r\/[^/]+\//, "")
+    url.textContent = path || "(black)"
+    url.href = detail.url || "#"
+    document.getElementById("mode").textContent = detail.mode
+    document.getElementById("skip").disabled = detail.mode === "pinned"
+  })
+
+  const seconds = ms => `${Math.floor(ms / 1000)}s`
+  setInterval(() => {
+    if (!shown) return
+    const elapsed = Date.now() - shown.since
+    document.getElementById("clock").textContent = shown.limit === null ? seconds(elapsed) : `${seconds(elapsed)} / ${seconds(shown.limit)}`
+  }, 250)
+
+  // ---------- rotation ----------
+  try {
+    const rotation = new Rotation(document.getElementById("screen"), await plan())
+    setInterval(async () => {
+      try {
+        rotation.setPlan(await plan())
+      } catch (error) {
+        console.warn("preview: keeping the last plan:", error.message)
+      }
+    }, REFRESH)
+  } catch (error) {
+    fail(error)
+  }
+</script>
+</body>
+</html>
