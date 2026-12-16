@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salutations</title>
+<link rel="stylesheet" href="theme/theme.css">
+<script type="application/toml" id="deepsplay-page">
+description = "A greeting for the time of day, in English on top and German below."
+details     = """
+A big greeting in English, the same in German below it, chosen by the time of day in the
+time zone tz. So far there is a greeting for the morning (05:00 to 11:00) only; outside
+the times that have one, the page shows nothing and ends at once (Deepsplay.done()), so
+limit it with `when` in the manifest.
+
+The greetings are a list at the top of the script: from, until, English, German.
+Colours and fonts from the theme.
+"""
+author      = "kratenko"
+uses        = ["theme"]
+
+[params.tz]
+type        = "string"
+default     = "Europe/Berlin"
+description = "Time zone the time of day is taken in."
+
+[params.at]
+type        = "string"
+description = "Time of day to greet for (HH:MM), for testing; default: the real time."
+
+[[variants]]
+label = "02:00 to 05:00"
+query = "at=03:30"
+
+[[variants]]
+label = "05:00 to 07:00"
+query = "at=06:00"
+
+[[variants]]
+label = "07:00 to 09:00"
+query = "at=08:00"
+
+[[variants]]
+label = "09:00 to 11:30"
+query = "at=10:00"
+
+[[variants]]
+label = "11:30 to 12:30"
+query = "at=12:00"
+
+[[variants]]
+label = "12:30 to 15:00"
+query = "at=13:30"
+
+[[variants]]
+label = "15:00 to 19:00"
+query = "at=17:00"
+
+[[variants]]
+label = "19:00 to 22:00"
+query = "at=20:30"
+
+[[variants]]
+label = "22:00 to 02:00"
+query = "at=23:30"
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="theme/theme.js"></script>
+<style>
+  body { overflow: hidden; }
+  .page {
+    position: fixed; inset: var(--margin);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center;
+  }
+  /* some air to the sides, so long words never touch the edge */
+  .en, .de { margin: 0; text-wrap: balance; max-width: 90%; }
+  .en {
+    font-family: var(--font-display); font-weight: 800; line-height: 1.02;
+    color: var(--ink); text-shadow: 0 0 0.12em var(--glow);
+    font-size: var(--en, 12vmin);
+  }
+  .de {
+    font-family: var(--font-ui); font-weight: 400; line-height: 1.15;
+    color: var(--accent); font-size: calc(var(--en, 12vmin) * 0.42);
+  }
+  /* a short line between the two languages */
+  .rule {
+    width: 18vmin; height: 0.6vmin; margin: 4.5vmin 0; border-radius: 1vmin;
+    background: var(--accent); box-shadow: 0 0 2vmin var(--glow);
+  }
+  .enter .en  { animation: up 1.2s cubic-bezier(.2, .7, .2, 1) both; }
+  .enter .rule { animation: grow 1.2s 0.35s cubic-bezier(.2, .7, .2, 1) both; }
+  .enter .de  { animation: up 1.2s 0.6s cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes up { from { opacity: 0; transform: translateY(3vmin); } }
+  @keyframes grow { from { opacity: 0; transform: scaleX(0); } }
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <h1 class="en" id="en"></h1>
+  <div class="rule"></div>
+  <p class="de" id="de" lang="de"></p>
+</div>
+<script>
+(() => {
+  'use strict'
+  // from (inclusive) and until (exclusive) as HH:MM; a period may run over midnight
+  const GREETINGS = [
+    { from: '02:00', until: '05:00', en: 'Night time, let\'s work on that project!', de: 'Nacht, endlich Zeit an Deinem Projekt zu arbeiten!' },
+    { from: '05:00', until: '07:00', en: 'You are early! Or are you still awake?', de: 'Du bist früh! Oder bist Du noch wach?' },
+    { from: '07:00', until: '09:00', en: 'Good Morning, fellow Chaos Seekers', de: 'Guten Morgen, liebe Chaossuchende' },
+    { from: '09:00', until: '11:30', en: 'Let\'s start a wonderful new day!', de: 'Lasst uns einen wunderbaren neuen Tag starten!' },
+    { from: '11:30', until: '12:30', en: 'High noon hacking time!', de: 'Mittagshackingzeit!' },
+    { from: '12:30', until: '15:00', en: 'Enjoy this day of Chaos!', de: 'Genießen wir diesen Chaostag!' },
+    { from: '15:00', until: '19:00', en: '', de: '' },
+    { from: '19:00', until: '22:00', en: '', de: '' },
+    { from: '22:00', until: '02:00', en: '', de: '' },
+  ]
+  const P = Deepsplay.params()
+  const minutes = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + (m || 0) }
+
+  function now() {
+    if (P.at && /^\d{1,2}:\d{2}/.test(P.at)) return minutes(P.at)
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: P.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
+    const get = t => Number(parts.find(p => p.type === t).value)
+    return get('hour') * 60 + get('minute')
+  }
+
+  function pick(t) {
+    return GREETINGS.find(g => {
+      const a = minutes(g.from), b = minutes(g.until)
+      return a <= b ? t >= a && t < b : t >= a || t < b
+    })
+  }
+
+  // the largest size at which the English greeting fits in at most two lines (four in
+  // portrait) and the whole block in the screen
+  const page = document.getElementById('page')
+  function fit() {
+    const en = document.getElementById('en')
+    const maxLines = innerHeight > innerWidth ? 4 : 2
+    let lo = 4, hi = 30
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2
+      page.style.setProperty('--en', `${mid}vmin`)
+      const lines = Math.round(en.clientHeight / parseFloat(getComputedStyle(en).lineHeight))
+      const fits = lines <= maxLines && en.scrollWidth <= en.clientWidth && page.scrollHeight <= page.clientHeight
+      if (fits) lo = mid; else hi = mid
+    }
+    page.style.setProperty('--en', `${lo}vmin`)
+  }
+
+  Theme.ready.then(() => {
+    const g = pick(now())
+    if (!g) {
+      if (Deepsplay.done) Deepsplay.done()
+      return
+    }
+    document.getElementById('en').textContent = g.en
+    document.getElementById('de').textContent = g.de
+    // measure with the theme's fonts: fitted with a fallback font, the greeting can get a
+    // third line and touch the edges once the real font arrives
+    document.fonts.ready.then(() => {
+      fit()
+      page.classList.add("enter")
+    })
+    document.fonts.addEventListener('loadingdone', fit)
+    addEventListener('resize', fit)
+  })
+})()
+</script>
+</body>
+</html>
