@@ -107,9 +107,13 @@ uses = ["cyberalarm"]
 path = "cyber-alarm-latest.html"
 uses = ["cyberalarm"]
 
-# Greetings for the time of day.
 [[page]]
-path = "salutations.html"
+path = "teletext/mastodon.html?count=3&done=true"
+duration = "2m"   # at most; ends after every subpage of the 3 toots was shown once (12s each)
+
+# Greetings for the time of day.
+#[[page]]
+#path = "salutations.html"
 
 # The easter eggs (overrides) have a higher priority than the interrupts (10, 20), so
 # a doorbell or cyber alarm never cuts them short; an interrupt arriving meanwhile is ignored.
@@ -194,3 +198,25 @@ cache_ttl = "10m"
 stale_ttl = "6h"
 refresh = true
 accepted_types = ["application/json"]
+
+# chaos.social for teletext/mastodon.html: the RSS feed of a hashtag (the API's
+# hashtag timeline needs a login there), the public account lookup for name and
+# avatar, and the avatars themselves. Three upstreams, one per answer type.
+[upstream.chaos_social_rss]
+url = "https://chaos.social"
+cache_ttl = "5m"
+stale_ttl = "6h"
+accepted_types = ["application/rss+xml"]
+
+[upstream.chaos_social_api]
+url = "https://chaos.social/api/v1"
+cache_ttl = "1h"
+stale_ttl = "24h"
+accepted_types = ["application/json"]
+
+[upstream.chaos_social_assets]
+url = "https://assets.chaos.social"
+cache_ttl = "24h"
+stale_ttl = "720h"
+accepted_types = ["image/png", "image/jpeg", "image/gif", "image/webp"]
+cache_size = "20MB"

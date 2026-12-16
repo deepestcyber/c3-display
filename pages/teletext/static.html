@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teletext</title>
+<script type="application/toml" id="deepsplay-page">
+description = "One teletext page from a file, on a simulated CRT."
+details     = """
+Shows a teletext page (level 1: 40×24 cells, eight colours, mosaic graphics, double
+height, flashing) as on an old television, through the teletext helper (ttx.js). The
+page keeps its own colours and ignores the theme.
+
+The page comes from a file, `src`, relative to this page: a `.tti` file as teletext
+editors export it, or a text file in the helper's markup. Row 0, the header with page
+number, service name, date and running clock, is always generated.
+
+Markup: each line of the file is one row, from row 1 to row 23; longer lines are cut
+at 40 cells. A line of three or more dashes starts a subpage; subpages take turns
+every `subpage`. Control codes are written in braces and take one cell each, as on
+real teletext: {red} {green} {yellow} {blue} {magenta} {cyan} {white} for text,
+{gred} ... {gwhite} for mosaic graphics, {nbg} new background (the current colour),
+{bbg} black background, {dh} double height, {nh} normal height, {flash}, {steady},
+{conceal}, {sep} and {cont} separated or contiguous mosaics, {hold} and {rel}.
+A double-height row needs the same line again below it for its bottom half.
+Mosaics are written as Unicode sextants (U+1FB00 to U+1FB3B, plus █ ▌ ▐) after a
+mosaic colour. With lang=german, umlauts, ß, § and ° can be typed directly; the
+characters [ \\ ] { | } ~ @ ` then show as German letters, as on German teletext.
+"""
+author      = "kratenko"
+uses        = ["teletext"]
+
+[params.src]
+type        = "string"
+default     = "content/100.txt"
+description = "The page file, relative to this page: .tti, or text in the markup."
+
+[[variants]]
+label = "Without CRT effect"
+query = "crt=false"
+
+[[variants]]
+label = "Stretched to the screen"
+query = "aspect=fill"
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../vendor/teletext/teletext.js"></script>
+<script src="ttx.js"></script>
+</head>
+<body>
+<script>
+(async () => {
+  'use strict'
+  const P = Deepsplay.params()
+  const screen = TTX.screen()
+  try {
+    const url = new URL(P.src, location.href)
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    screen.show(/\.tti$/i.test(url.pathname)
+      ? TTX.tti(new Uint8Array(await res.arrayBuffer()))
+      : TTX.markup(await res.text()))
+  } catch (err) {
+    console.error('teletext:', err)
+    screen.show(TTX.errorPage('SEITE NICHT VERFÜGBAR', [P.src, String(err.message || err)]))
+  }
+})()
+</script>
+</body>
+</html>

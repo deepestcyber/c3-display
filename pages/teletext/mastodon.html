@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teletext: Mastodon</title>
+<script type="application/toml" id="deepsplay-page">
+description = "The latest toots with a hashtag on chaos.social, as teletext."
+details     = """
+The latest public toots of chaos.social accounts with a hashtag, one toot per
+subpage, on a simulated CRT through the teletext helper (ttx.js): the author's
+avatar as mosaic graphics, name, handle and time beside it, the text below, with
+hashtags, mentions and links in colour. A long toot continues on further subpages.
+Emoji and characters teletext lacks are left out or replaced.
+
+The toots come from the hashtag's RSS feed (chaos.social does not show hashtag
+timelines through its API without a login), so only toots of chaos.social accounts
+appear; name and avatar from the public account lookup. All requests go through the
+manifest's upstreams chaos_social_rss, chaos_social_api and chaos_social_assets.
+The feed is fetched again every `every`; when that fails, the toots shown stay and
+the bottom row says OFFLINE.
+"""
+author      = "kratenko"
+uses        = ["teletext"]
+
+[params.tag]
+type        = "string"
+default     = "40c3"
+description = "The hashtag, without #."
+
+[params.count]
+type        = "int"
+default     = 10
+min         = 1
+max         = 20
+description = "How many toots, newest first."
+
+[params.every]
+type        = "duration"
+default     = "5m"
+min         = "1m"
+description = "Time between two fetches of the feed."
+
+[params.page]
+type        = "string"
+default     = "300"
+description = "Page number in the header."
+
+[params.subpage]
+type        = "duration"
+default     = "12s"
+min         = "1s"
+description = "Time per subpage (one toot, or part of a long one)."
+
+[[variants]]
+label = "#39c3, five toots"
+query = "tag=39c3&count=5"
+
+[[variants]]
+label = "Once through, then end"
+query = "done=true"
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../vendor/teletext/teletext.js"></script>
+<script src="ttx.js"></script>
+</head>
+<body>
+<script>
+(async () => {
+  'use strict'
+  const P = Deepsplay.params()
+  const german = TTX.params.lang === 'german'
+  const screen = TTX.screen({ page: P.page })
+  const tag = P.tag.replace(/^#/, '')
+
+  const AV_COLS = 10, AV_ROWS = 8      // avatar: 10 × 8 cells is square on 4:3
+  const TEXT_FIRST = 9, TEXT_MORE = 17 // text lines on the first and further subpages
+
+  // ── Data ────────────────────────────────────────────────────────
+
+  const accounts = new Map() // acct -> { name, avatar }
+
+  async function fetchOk(url, what) {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`${what}: HTTP ${res.status}`)
+    return res
+  }
+
+  async function loadFeed() {
+    const res = await fetchOk(Deepsplay.api('chaos_social_rss', `/tags/${encodeURIComponent(tag)}.rss`), 'feed')
+    const xml = new DOMParser().parseFromString(await res.text(), 'application/xml')
+    if (xml.querySelector('parsererror')) throw new Error('feed: not RSS')
+    return [...xml.querySelectorAll('item')].slice(0, P.count).map(item => {
+      const link = item.querySelector('link')?.textContent || ''
+      return {
+        acct: (/\/@([^/]+)\//.exec(link) || [])[1] || '?',
+        date: new Date(item.querySelector('pubDate')?.textContent || 0),
+        html: item.querySelector('description')?.textContent || '',
+        media: item.getElementsByTagNameNS('http://search.yahoo.com/mrss/', 'content').length,
+      }
+    })
+  }
+
+  async function account(acct) {
+    if (accounts.has(acct)) return accounts.get(acct)
+    const info = { name: acct, avatar: null }
+    try {
+      const res = await fetchOk(Deepsplay.api('chaos_social_api', `/accounts/lookup?acct=${encodeURIComponent(acct)}`), 'account')
+      const a = await res.json()
+      info.name = a.display_name || a.username || acct
+      const url = new URL(a.avatar_static)
+      if (url.hostname === 'assets.chaos.social') {
+        const img = await fetchOk(Deepsplay.api('chaos_social_assets', url.pathname), 'avatar')
+        info.avatar = await TTX.image(await img.blob(), AV_COLS, AV_ROWS)
+      }
+      accounts.set(acct, info)
+    } catch (err) {
+      console.warn('teletext mastodon:', acct, err) // try again at the next fetch
+    }
+    return info
+  }
+
+  // ── Toot to text parts ──────────────────────────────────────────
+
+  function tootParts(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    doc.querySelectorAll('.invisible').forEach(e => e.remove())
+    doc.querySelectorAll('.ellipsis').forEach(e => e.append('…'))
+    const parts = []
+    const walk = (node, color) => {
+      for (const n of node.childNodes) {
+        if (n.nodeType === Node.TEXT_NODE) {
+          parts.push({ text: n.textContent.replace(/\s+/g, ' '), color })
+        } else if (n.nodeName === 'BR') {
+          parts.push({ text: '\n', color })
+        } else if (n.nodeName === 'P') {
+          walk(n, color)
+          parts.push({ text: '\n\n', color })
+        } else if (n.nodeName === 'A') {
+          const c = n.classList
+          if (c.contains('hashtag')) walk(n, 'cyan')
+          else if (c.contains('mention')) {
+            // The German character set has no @.
+            parts.push({ text: german ? n.textContent.replace(/^@/, '') : n.textContent, color: 'green' })
+          } else walk(n, 'yellow')
+        } else {
+          walk(n, color)
+        }
+      }
+    }
+    walk(doc.body, 'white')
+    while (parts.length && !parts[parts.length - 1].text.trim()) parts.pop()
+    return parts
+  }
+
+  // ── Layout ──────────────────────────────────────────────────────
+
+  const pad = n => String(n).padStart(2, '0')
+  function when(date) {
+    const min = Math.max(0, Math.round((Date.now() - date) / 60000))
+    const abs = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}. ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    let rel
+    if (min < 60) rel = german ? `vor ${min} Min.` : `${min} min ago`
+    else if (min < 48 * 60) rel = german ? `vor ${Math.round(min / 60)} Std.` : `${Math.round(min / 60)} h ago`
+    else rel = german ? `vor ${Math.round(min / 1440)} Tagen` : `${Math.round(min / 1440)} days ago`
+    return [abs, rel]
+  }
+
+  function header(i, n) {
+    const left = '{magenta}{nbg}{dh}{white}'
+    const right = `{yellow}${i}/${n} `
+    const title = TTX.fit(TTX.esc(` #${tag.toUpperCase()} auf chaos.social`), 40 - TTX.cells(left) - TTX.cells(right))
+    const l = left + title + right
+    return [l, l, '{gmagenta}' + '🬂'.repeat(39)]
+  }
+
+  function footer(stale) {
+    const left = TTX.fit('{blue}{nbg}{white}' + TTX.esc(` chaos.social/tags/${tag}`), 31)
+    return left + (stale ? '{red}{flash}OFFLINE ' : '')
+  }
+
+  const placeholder = {
+    lines: Array.from({ length: AV_ROWS }, () => '{gblue}' + '🬞'.repeat(AV_COLS)),
+    width: AV_COLS + 1,
+  }
+
+  function tootPages(toot, info, i, n, stale) {
+    const av = info.avatar || placeholder
+    const rw = 40 - av.width - 1
+    const [abs, rel] = when(toot.date)
+    const handle = german ? toot.acct : '@' + toot.acct
+    const meta = [
+      '', `{yellow}${TTX.esc(info.name)}`, `{cyan}${TTX.esc(handle)}`, '',
+      `{white}${abs}`, `{white}${TTX.esc(rel)}`, '',
+      toot.media ? `{green}${toot.media} ${german ? (toot.media > 1 ? 'Bilder' : 'Bild') : (toot.media > 1 ? 'pictures' : 'picture')}` : '',
+    ]
+    const text = TTX.wrap(tootParts(toot.html), 39)
+    const pages = []
+    const first = [...header(i, n), '']
+    av.lines.forEach((l, r) => first.push(l + TTX.fit(meta[r] || '', rw + 1)))
+    first.push('', ...text.slice(0, TEXT_FIRST))
+    while (first.length < 22) first.push('')
+    first.push(footer(stale))
+    pages.push(TTX.rows(first))
+    for (let at = TEXT_FIRST; at < text.length; at += TEXT_MORE) {
+      const more = [...header(i, n),
+        `{yellow}${TTX.esc(info.name)} {white}${german ? '(Forts.)' : '(cont.)'}`, '',
+        ...text.slice(at, at + TEXT_MORE)]
+      while (more.length < 22) more.push('')
+      more.push(footer(stale))
+      pages.push(TTX.rows(more))
+    }
+    return pages
+  }
+
+  // ── Fetch and show ──────────────────────────────────────────────
+
+  let toots = null
+
+  async function build(stale) {
+    if (!toots.length) {
+      return [TTX.rows([...header(0, 0), '', '', ...TTX.wrap(german
+        ? `Noch keine Toots mit #${tag} auf chaos.social.`
+        : `No toots with #${tag} on chaos.social yet.`, 39), ...Array(17).fill(''), footer(stale)])]
+    }
+    const infos = await Promise.all(toots.map(t => account(t.acct)))
+    return toots.flatMap((t, k) => tootPages(t, infos[k], k + 1, toots.length, stale))
+  }
+
+  async function load() {
+    try {
+      toots = await loadFeed()
+      screen.show(await build(false))
+    } catch (err) {
+      console.error('teletext mastodon:', err)
+      if (toots) screen.show(await build(true))
+      else screen.show(TTX.errorPage(german ? 'KEINE VERBINDUNG' : 'NO CONNECTION',
+        [`chaos.social #${tag}`, String(err.message || err)]))
+    }
+  }
+
+  await load()
+  setInterval(load, P.every)
+})()
+</script>
+</body>
+</html>

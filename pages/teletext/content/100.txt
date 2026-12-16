@@ -1,0 +1,43 @@
+{blue}{nbg}{dh}{white} DEEP CYBER TEXT        {yellow}100
+{blue}{nbg}{dh}{white} DEEP CYBER TEXT        {yellow}100
+{gblue}🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂
+{cyan} Willkommen im Lower Cyber Space.
+
+{white} Cyber-Alarm .............. {yellow}150
+{white} Cyber-Wetter ............. {yellow}400
+{white} Mate-Füllstand ........... {yellow}520
+{white} Pong-Bundesliga .......... {yellow}666
+{white} Fahrplan Untergrund ...... {yellow}777
+{white} Blinkenlights ............ {yellow}800
+
+{gred}🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂
+{red}{flash} ACHTUNG:{steady}{white}Cyber-Alarm in Sektor 7
+{green} Bitte Ruhe bewahren und Mate trinken.
+{gred}🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂
+
+
+{magenta} Hacken ist kein Verbrechen. Außer
+{magenta} man vergisst das Backup.
+
+{red}Alarm  {green}Wetter  {yellow}Mate   {cyan}Übersicht
+---
+{magenta}{nbg}{dh}{white} CYBER-WETTER           {yellow}400
+{magenta}{nbg}{dh}{white} CYBER-WETTER           {yellow}400
+{gmagenta}🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂🬂
+
+{gyellow}      🬞  ▐▌  🬏      
+{gyellow}      🬻🬓    🬦🬺      {white}Heute:
+{gyellow}      🬁🬄🬵🬻🬺🬱🬉🬀      {yellow}sonnig
+{gyellow}       🬦████🬓       
+{gyellow}     🬏 🬷████🬲 🬞     {white}Max  {yellow}23°C
+{gyellow}     █▌██████▐█     {white}Min  {cyan}-1°C
+{gyellow}     🬀 🬨████🬕 🬁     
+{gyellow}       🬉████🬄       {white}Wind {green}1 kbit/s
+{gyellow}      🬞🬓🬊🬬🬝🬆🬦🬏      {white}Aus Nord-
+{gyellow}      🬬🬄    🬉🬝      {white}west, böig
+{gyellow}      🬁  ▐▌  🬀      
+
+{cyan} Aussichten: heiter bis cyber.
+{cyan} Nachts Absinken der Packetloss-Rate.
+
+{red}Alarm  {green}Wetter  {yellow}Mate   {cyan}Übersicht
