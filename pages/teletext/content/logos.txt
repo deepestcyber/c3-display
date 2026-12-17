@@ -1,0 +1,66 @@
+
+{gwhite}              🬞                        
+{gwhite}          🬞🬭🬭🬭█ 🬭🬭🬭🬭 🬞🬭🬭🬭🬏 🬭🬭🬭🬭        
+{gwhite}          🬻🬭🬭🬷▌🬦🬲🬭🬭🬎🬀█🬭🬭🬉🬄▐🬲🬭🬵█        
+{gwhite}         🬇████🬀▐██🬄 ▐██🬕  ████🬄        
+{gwhite}                   🬭     🬇🬄            
+{gwhite}        🬭🬭🬭🬭 🬭  🬞🬏🬦🬲🬭🬭🬭 🬭🬭🬭🬭🬏🬞🬭🬭🬭🬏     
+{gwhite}       ▐🬺🬹🬹🬱 █🬹🬹🬻▌🬷🬺🬹🬹🬝▐🬺🬹🬚🬎 🬝  🬑🬀     
+{gwhite}       🬎🬎🬎🬎🬄🬉🬎🬎🬬█ 🬎🬎🬎🬎🬄🬉🬎🬎🬄 🬇🬄{gcyan}🬘       
+{gcyan}        🬣  🬁🬫 {gwhite}🬉🬄{gcyan}🬦🬀🬉🬏 🬘 🬁🬱🬅  🬔        
+{gcyan}        🬁🬃🬭🬏🬄🬣🬏🬠🬭🬒🬣🬏 🬮🬭🬀🬭🬅🬟🬭🬏🬅         
+{gcyan}         🬔 🬁🬓 🬦🬀 🬊🬏🬁🬘 🬁🬣 🬞🬆 🬉🬓         
+{gcyan}         ▌  🬓 ▐  🬞🬄 🬣  🬘🬞🬉🬏 🬞🬄         
+{gcyan}         🬁🬋🬅 🬥🬃🬈🬋🬂🬦🬔🬁🬌🬍🬀🬗🬀🬒🬋🬆          
+{gcyan}           🬁🬓 🬨🬣🬠🬬🬄🬉🬝🬐🬖🬕 🬦🬀            
+{gcyan}            🬖🬎🬩🬁🬙🬞🬋🬈🬓🬥🬐🬖🬅🬩🬏            
+{gcyan}           🬦🬀  ▌ 🬅  ▐  ▌  ▌            
+{gcyan}            🬣🬭🬖🬀 🬉🬭🬭🬔  🬣🬭🬵🬄            
+                                        
+{white}       Lower Cyber Space
+---
+
+{ggreen}                  ▐▌                   
+{ggreen}             🬞    🬷🬲    🬏              
+{ggreen}             🬉🬺🬏🬵🬻██🬺🬱🬞🬻🬄              
+{ggreen}              🬷██🬝🬂🬂🬬██🬲               
+{ggreen}           🬞🬵███🬕    🬨███🬱🬏            
+{ggreen}           🬊🬬███🬲    🬷███🬝🬆            
+{ggreen}           🬱 🬂🬬██🬱  🬵██🬝🬂 🬵            
+{ggreen}           █🬺  🬁🬎████🬎🬀🬞🬵██            
+{ggreen}           █▌  🬱🬏🬁🬎🬎🬀🬞🬏▐█🬝█            
+{ggreen}           █🬀  ██🬹🬏🬞🬹█▌▐🬆 █            
+{ggreen}           🬝 🬹 █🬬█▌▐█🬝🬄 🬵██            
+{ggreen}           █🬻█ █ 🬨▌▐▌   🬝🬂█            
+{ggreen}           🬬██ █ ▐▌▐▌   🬭🬹█            
+{ggreen}            ▐█ █ ▐▌▐▌🬞🬓▐█🬝🬆            
+{ggreen}             🬊 █🬺🬻▌▐🬺🬻▌🬉🬆              
+{ggreen}               🬂🬬█▌▐█🬝🬀                
+{ggreen}                 🬁🬄🬉🬀                  
+
+           {green}{dh}MODEL_ CITIZENS
+           {green}{dh}MODEL_ CITIZENS
+---
+
+{gwhite}          🬦█                           
+{gwhite}      🬻🬎🬎🬎█🬕 🬻🬎🬎🬎█🬓🬞🬜🬎🬎🬎█🬃🬦🬜🬎🬎🬬█       
+{gwhite}     🬦█🬹🬹🬹█🬄🬦█🬹🬹🬚🬎🬀🬷🬺🬹🬹🬍🬆 🬻🬺🬹🬹🬻🬝       
+{gwhite}     ▐████🬝 ▐███   ███🬝  🬞█████🬄       
+{gwhite}                         ▐▌            
+{gwhite}                🬞🬝                     
+{gwhite}  🬞🬝🬂🬂🬂🬂🬀🬦▌  🬞█🬀🬷🬕🬂🬂🬨█ 🬻🬆🬂🬂█▌🬞🬻🬂🬂🬂█▌   
+{gwhite}  🬷█🬹🬹🬹🬹 🬻🬺🬹🬹🬻🬝 █🬺🬹🬹█▌🬦█🬹🬹🬓🬂🬀▐▌   🬂    
+{gwhite}  🬬████🬄 █████▌🬉████🬝🬀▐██🬝🬀  █🬀        
+{gwhite}            🬦█                         
+                                        
+{ggreen}      ▐                                
+{ggreen}   🬩🬏🬵🬻🬹🬏🬵🬃                            
+{ggreen}  🬞🬵█🬕🬀🬂█🬺🬭                            
+{ggreen} 🬇🬬██🬏  🬷██🬌   {yellow}auf dem
+{ggreen} 🬦🬏🬂🬬🬺🬭🬵█🬆🬟🬵                           
+{ggreen} ▐▌ 🬭🬁🬎🬆🬞🬦██   {green}40C3
+{ggreen} ▐🬀🬏█🬺🬓🬻█🬁🬟🬻   {green}MODEL_ CITIZENS
+{ggreen} ▐🬻▌▌🬨▌█🬀 🬎🬨                           
+{ggreen} 🬁🬬▌▌▐▌█ 🬞🬹█                           
+{ggreen}  🬁🬄🬺🬻▌█🬻🬉🬆                            
+{ggreen}    🬁🬎▌🬝🬂                              

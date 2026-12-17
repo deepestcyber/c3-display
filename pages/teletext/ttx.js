@@ -53,7 +53,7 @@ description = "Page number in the header."
 
 [params.service]
 type        = "string"
-default     = "DEEP CYBER"
+default     = "CYBER TEXT"
 description = "Service name in the header (cut to fit)."
 
 [params.lang]
