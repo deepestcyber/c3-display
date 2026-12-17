@@ -9,11 +9,17 @@ bundled into `teletext.js`, which defines the global `Teletext`. Used by
 | `teletext.js` | the bundle, the only file pages load |
 | `entry.ts` | which modules of the source go into the bundle |
 | `build.sh` | rebuilds `teletext.js` from the pinned commit |
+| `glyphs.mjs` | the corrected German glyphs, applied by `build.sh` |
 
-One change to the source, applied by `build.sh`: the CRT shaders use `highp`
-instead of `mediump`. With `mediump`, Mesa on AMD GPUs computes in 16 bit; the
-shader's noise and jitter grow with the time since page load and overflow after
-a few minutes, and colour channels drop out in a region moving across the screen.
+Two changes to the source, applied by `build.sh`:
+
+- The CRT shaders use `highp` instead of `mediump`. With `mediump`, Mesa on AMD
+  GPUs computes in 16 bit; the shader's noise and jitter grow with the time since
+  page load and overflow after a few minutes, and colour channels drop out in a
+  region moving across the screen.
+- The German national glyphs ä ö ü Ä Ö Ü ß stand one pixel row too high
+  upstream. `glyphs.mjs` replaces them with glyphs on the baseline of the other
+  letters; the capitals are squeezed to six rows under the dots.
 
 ## Rebuilding
 

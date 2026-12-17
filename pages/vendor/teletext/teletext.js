@@ -1,7 +1,8 @@
 /*! Built from https://github.com/TheMarco/teletext.git at commit 9fe14eb42511111b042326f0b2c42c37c0621ed0.
  * Teletext System B (c) 2026 Marco van Hylckama Vlieg, CC BY 4.0
  * https://creativecommons.org/licenses/by/4.0/
- * Changed: CRT shaders use highp instead of mediump precision.
+ * Changed: CRT shaders use highp instead of mediump precision;
+ * German umlaut and sharp s glyphs moved onto the baseline.
  * Rebuild with pages/vendor/teletext/build.sh. */
 "use strict";
 var Teletext = (() => {
@@ -23,7 +24,7 @@ var Teletext = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/entry.ts
+  // entry.ts
   var entry_exports = {};
   __export(entry_exports, {
     BUFFER_HEIGHT: () => BUFFER_HEIGHT,
@@ -39,7 +40,7 @@ var Teletext = (() => {
     renderToBuffer: () => renderToBuffer
   });
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/state-machine/control-codes.ts
+  // src/state-machine/control-codes.ts
   var ALPHA_BLACK = 0;
   var ALPHA_WHITE = 7;
   var FLASH = 8;
@@ -68,7 +69,7 @@ var Teletext = (() => {
     return byte >= MOSAIC_BLACK && byte <= MOSAIC_WHITE;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/state-machine/state-machine.ts
+  // src/state-machine/state-machine.ts
   var ROWS = 24;
   var COLS = 40;
   function createDefaultRowState() {
@@ -217,7 +218,7 @@ var Teletext = (() => {
     return grid;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/glyph-system/font-g0.ts
+  // src/glyph-system/font-g0.ts
   var FONT_DATA = [
     // 0x20 SPACE
     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -431,7 +432,7 @@ var Teletext = (() => {
     return pixels;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/glyph-system/glyph-system.ts
+  // src/glyph-system/glyph-system.ts
   var CELL_WIDTH = 12;
   var CELL_HEIGHT = 10;
   var MOSAIC_COLS = 2;
@@ -479,7 +480,7 @@ var Teletext = (() => {
     return { width: CELL_WIDTH, height: CELL_HEIGHT, pixels };
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/glyph-system/national-variants.ts
+  // src/glyph-system/national-variants.ts
   var NATIONAL_SUBSETS = {
     english: {},
     // Default ASCII — no remapping
@@ -709,7 +710,7 @@ var Teletext = (() => {
     }
   };
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/glyph-system/font-national.ts
+  // src/glyph-system/font-national.ts
   var NATIONAL_GLYPHS = {
     // é (U+00E9)
     233: [4, 8, 28, 34, 62, 32, 28, 0, 0, 0],
@@ -724,11 +725,11 @@ var Teletext = (() => {
     // â (U+00E2)  — unused in current subsets but good to have
     226: [8, 20, 28, 2, 30, 34, 30, 0, 0, 0],
     // ä (U+00E4)
-    228: [20, 0, 28, 2, 30, 34, 30, 0, 0, 0],
+    228: [0, 20, 0, 28, 2, 30, 34, 30, 0, 0],
     // ö (U+00F6)
-    246: [20, 0, 28, 34, 34, 34, 28, 0, 0, 0],
+    246: [0, 20, 0, 28, 34, 34, 34, 28, 0, 0],
     // ü (U+00FC)
-    252: [20, 0, 34, 34, 34, 34, 30, 0, 0, 0],
+    252: [0, 20, 0, 34, 34, 34, 34, 30, 0, 0],
     // ç (U+00E7)
     231: [0, 0, 28, 32, 32, 28, 8, 16, 0, 0],
     // ñ (U+00F1)
@@ -752,11 +753,11 @@ var Teletext = (() => {
     // í (U+00ED)
     237: [4, 8, 0, 24, 8, 8, 28, 0, 0, 0],
     // Ä (U+00C4)
-    196: [20, 0, 28, 34, 62, 34, 34, 0, 0, 0],
+    196: [20, 0, 28, 34, 34, 62, 34, 34, 0, 0],
     // Ö (U+00D6)
-    214: [20, 0, 28, 34, 34, 34, 28, 0, 0, 0],
+    214: [20, 0, 28, 34, 34, 34, 34, 28, 0, 0],
     // Ü (U+00DC)
-    220: [20, 0, 34, 34, 34, 34, 28, 0, 0, 0],
+    220: [20, 0, 34, 34, 34, 34, 34, 28, 0, 0],
     // Ç (U+00C7)
     199: [0, 28, 34, 32, 32, 34, 28, 8, 16, 0],
     // É (U+00C9)
@@ -766,7 +767,7 @@ var Teletext = (() => {
     // å (U+00E5)
     229: [8, 20, 8, 28, 2, 30, 30, 0, 0, 0],
     // ß (U+00DF)
-    223: [0, 28, 34, 60, 34, 34, 60, 32, 0, 0],
+    223: [0, 28, 34, 34, 60, 34, 34, 60, 32, 0],
     // § (U+00A7)
     167: [0, 28, 32, 28, 34, 28, 2, 28, 0, 0],
     // ° (U+00B0)
@@ -800,7 +801,7 @@ var Teletext = (() => {
     return pixels;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/glyph-system/glyph-cache.ts
+  // src/glyph-system/glyph-cache.ts
   var G0_BASE = 0;
   var G1_CONT_LO = 96;
   var G1_CONT_HI = 128;
@@ -898,7 +899,7 @@ var Teletext = (() => {
     }
   };
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/render-buffer/render-buffer.ts
+  // src/render-buffer/render-buffer.ts
   var ROWS2 = 24;
   var COLS2 = 40;
   var BUFFER_WIDTH = COLS2 * CELL_WIDTH;
@@ -1007,7 +1008,7 @@ var Teletext = (() => {
     }
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/timing-engine/timing-engine.ts
+  // src/timing-engine/timing-engine.ts
   var FLASH_INTERVAL_MS = 1e3;
   function createTimingState() {
     return {
@@ -1021,7 +1022,7 @@ var Teletext = (() => {
     return { flashPhase, elapsed };
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/crt/shaderOverlay.ts
+  // src/crt/shaderOverlay.ts
   var vertexShaderSource = `
 attribute vec2 a_position;
 attribute vec2 a_texCoord;
@@ -1488,7 +1489,7 @@ void main() {
     return overlay;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/compile/rowCompiler.ts
+  // src/compile/rowCompiler.ts
   var COLS3 = 40;
   function compileRow(row, diag) {
     const bytes = new Uint8Array(COLS3);
@@ -1540,7 +1541,7 @@ void main() {
     return { rowNumber: row.index, bytes40: bytes };
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/packet-decoder/hamming.ts
+  // src/packet-decoder/hamming.ts
   var HAMMING_8_4_TABLE = new Uint8Array([
     1,
     255,
@@ -1804,7 +1805,7 @@ void main() {
     return val === 255 ? -1 : val;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/compile/hamming.ts
+  // src/compile/hamming.ts
   var HAMMING_ENCODE_TABLE = buildEncodeTable();
   function buildEncodeTable() {
     const table = new Uint8Array(16);
@@ -1825,7 +1826,7 @@ void main() {
     return table;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/tti/ttiLexer.ts
+  // src/tti/ttiLexer.ts
   function lexTti(input) {
     const lines = input.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
     const records = [];
@@ -1856,7 +1857,7 @@ void main() {
     return records;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/tti/ttiParser.ts
+  // src/tti/ttiParser.ts
   function parseTtiRecords(records) {
     const pages = [];
     const servicePreserved = [];
@@ -1971,7 +1972,7 @@ void main() {
     });
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/model/factories.ts
+  // src/model/factories.ts
   var ROWS_PER_PAGE = 24;
   var COLS_PER_ROW = 40;
   function createEmptyPage(pageNumber) {
@@ -2017,7 +2018,7 @@ void main() {
     };
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/tti/ttiTranslations.ts
+  // src/tti/ttiTranslations.ts
   var TTI_CONTROL_OFFSET = 128;
   function ttiByteToTeletext(byte) {
     if (byte >= 128 && byte <= 159) {
@@ -2043,7 +2044,7 @@ void main() {
     return ch >= "0" && ch <= "9" || ch >= "a" && ch <= "f" || ch >= "A" && ch <= "F";
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/tti/ttiMapper.ts
+  // src/tti/ttiMapper.ts
   var PS_ERASE_PAGE = 1 << 0;
   var PS_NEWSFLASH = 1 << 1;
   var PS_SUBTITLE = 1 << 2;
@@ -2155,7 +2156,7 @@ void main() {
     };
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/tti/t42Import.ts
+  // src/tti/t42Import.ts
   var REVERSE_TABLE = buildReverseTable();
   function buildReverseTable() {
     const table = new Uint8Array(256);
@@ -2165,14 +2166,14 @@ void main() {
     return table;
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/tti/index.ts
+  // src/tti/index.ts
   function importTti(ttiText, serviceId, serviceTitle) {
     const records = lexTti(ttiText);
     const parsed = parseTtiRecords(records);
     return mapTtiToService(parsed, serviceId, serviceTitle);
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/import/sextantEncode.ts
+  // src/import/sextantEncode.ts
   function encodeSextant(cell) {
     let bits = 0;
     for (let i = 0; i < 6; i++) {
@@ -2185,7 +2186,7 @@ void main() {
     }
   }
 
-  // ../../../../../../../tmp/tmp.Hx55PzsGAi/src-repo/src/import/colorImport.ts
+  // src/import/colorImport.ts
   var PALETTE_RGB = [
     [0, 0, 0],
     [255, 0, 0],

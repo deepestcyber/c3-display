@@ -9,7 +9,8 @@ Copyright (c) 2026 Marco van Hylckama Vlieg, licensed under the
 (CC BY 4.0).
 
 Changes: the CRT shaders in `src/crt/shaderOverlay.ts` use
-`precision highp float` instead of `precision mediump float`. Otherwise the
-source is unchanged and only bundled into one file with esbuild; `entry.ts`
-lists the modules included and `build.sh` rebuilds the bundle and applies the
-change.
+`precision highp float` instead of `precision mediump float`, and the glyphs
+of ä ö ü Ä Ö Ü ß in `src/glyph-system/font-national.ts` are replaced by the
+ones in `glyphs.mjs`. Otherwise the source is unchanged and only bundled into
+one file with esbuild; `entry.ts` lists the modules included and `build.sh`
+rebuilds the bundle and applies the changes.
