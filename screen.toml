@@ -115,6 +115,10 @@ duration = "2m"   # at most; ends after every subpage of the 3 toots was shown o
 path = "teletext/swear-words.html"
 uses = ["cyberalarm"]   # d3, dataset verbal-morality-violation
 
+[[page]]
+path = "teletext/static.html?src=content/logos.txt&page=101&done=true"
+duration = "1m"   # at most; ends after the 3 subpages were shown once (10s each)
+
 # Greetings for the time of day.
 #[[page]]
 #path = "salutations.html"

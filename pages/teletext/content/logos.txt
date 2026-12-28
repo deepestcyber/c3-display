@@ -17,7 +17,6 @@
 {gcyan}           🬦🬀  ▌ 🬅  ▐  ▌  ▌            
 {gcyan}            🬣🬭🬖🬀 🬉🬭🬭🬔  🬣🬭🬵🬄            
                                         
-{white}       Lower Cyber Space
 ---
 
 {ggreen}                  ▐▌                   
@@ -38,8 +37,8 @@
 {ggreen}               🬂🬬█▌▐█🬝🬀                
 {ggreen}                 🬁🬄🬉🬀                  
 
-           {green}{dh}MODEL_ CITIZENS
-           {green}{dh}MODEL_ CITIZENS
+           {green}{dh}MODEL_CITIZENS
+           {green}{dh}MODEL_CITIZENS
 ---
 
 {gwhite}          🬦█                           
@@ -59,7 +58,7 @@
 {ggreen} 🬇🬬██🬏  🬷██🬌   {yellow}auf dem
 {ggreen} 🬦🬏🬂🬬🬺🬭🬵█🬆🬟🬵                           
 {ggreen} ▐▌ 🬭🬁🬎🬆🬞🬦██   {green}40C3
-{ggreen} ▐🬀🬏█🬺🬓🬻█🬁🬟🬻   {green}MODEL_ CITIZENS
+{ggreen} ▐🬀🬏█🬺🬓🬻█🬁🬟🬻   {green}MODEL_CITIZENS
 {ggreen} ▐🬻▌▌🬨▌█🬀 🬎🬨                           
 {ggreen} 🬁🬬▌▌▐▌█ 🬞🬹█                           
 {ggreen}  🬁🬄🬺🬻▌█🬻🬉🬆                            
