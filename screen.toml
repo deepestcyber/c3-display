@@ -111,6 +111,10 @@ uses = ["cyberalarm"]
 path = "teletext/mastodon.html?count=3&done=true"
 duration = "2m"   # at most; ends after every subpage of the 3 toots was shown once (12s each)
 
+[[page]]
+path = "teletext/swear-words.html"
+uses = ["cyberalarm"]   # d3, dataset verbal-morality-violation
+
 # Greetings for the time of day.
 #[[page]]
 #path = "salutations.html"

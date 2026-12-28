@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teletext: swear words</title>
+<script type="application/toml" id="deepsplay-page">
+description = "The most common swear words of the last days, as a teletext page."
+details     = """
+A ranking of the swear words heard most often in the last `range` (4 days by default),
+as many as fit on the page (18): rank, word, a mosaic bar scaled to the most common word,
+and the count. The bottom row has the total of all swear words in the range. Teletext on
+a simulated CRT through the teletext helper (ttx.js).
+
+The data comes from d3: the dataset verbal-morality-violation, one record per swear
+word the VMSE2000 heard, with the word in the field "profanity". It is read through the
+host upstream "cyberalarm" (/datasets/verbal-morality-violation/aggregates with
+group=profanity&top=18 for the ranking, without group for the total); the page's
+[[page]] entry in the manifest names that upstream in `uses`, and its token must be
+granted the dataset. Fetched again every `every`; when that fails, the ranking shown
+stays and the bottom row says OFFLINE. Words are shown as reported; characters teletext
+lacks are replaced or left out.
+"""
+author      = "kratenko"
+uses        = ["teletext"]
+
+[params.range]
+type        = "duration"
+default     = "96h"
+min         = "1h"
+description = "How far back the statistics go."
+
+[params.every]
+type        = "duration"
+default     = "5m"
+min         = "1m"
+description = "Time between two fetches."
+
+[params.page]
+type        = "string"
+default     = "666"
+description = "Page number in the header."
+
+[[variants]]
+label = "Last 24 hours"
+query = "range=24h"
+
+[[variants]]
+label = "English"
+query = "lang=english"
+</script>
+<script src="/lib/v1/deepsplay.js"></script>
+<script src="../vendor/teletext/teletext.js"></script>
+<script src="ttx.js"></script>
+</head>
+<body>
+<script>
+(async () => {
+  'use strict'
+  const P = Deepsplay.params()
+  const german = TTX.params.lang === 'german'
+  const screen = TTX.screen({ page: P.page })
+
+  const FIRST = 5, LAST = 22              // rows of the ranking
+  const COUNT = LAST - FIRST + 1          // 18 words
+  const WORD = 12                         // cells for a word
+  // bar colours by rank: the top three red, then yellow, green, cyan
+  const tier = rank => rank <= 3 ? 'gred' : rank <= 7 ? 'gyellow' : rank <= 12 ? 'ggreen' : 'gcyan'
+
+  // ── Data ────────────────────────────────────────────────────────
+
+  async function aggregates(params) {
+    const q = new URLSearchParams(params)
+    const res = await fetch(Deepsplay.api('cyberalarm', `/datasets/verbal-morality-violation/aggregates?${q}`), { cache: 'no-store' })
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).trim()}`)
+    return (await res.json()).data || []
+  }
+
+  async function loadStats() {
+    const from = new Date(Date.now() - P.range).toISOString()
+    const [top, all] = await Promise.all([
+      aggregates({ from, group: 'profanity', top: String(COUNT) }),
+      aggregates({ from }),
+    ])
+    const words = top
+      .map(r => ({ word: r.group == null ? '?' : String(r.group), count: r.count || 0 }))
+      .sort((a, b) => b.count - a.count)
+    return { words, total: all.reduce((n, r) => n + (r.count || 0), 0) }
+  }
+
+  // ── Layout ──────────────────────────────────────────────────────
+
+  function span() {
+    const h = Math.round(P.range / 3600e3)
+    if (h % 24 === 0) {
+      const d = h / 24
+      return german ? (d === 1 ? 'des letzten Tages' : `der letzten ${d} Tage`) : (d === 1 ? 'last day' : `last ${d} days`)
+    }
+    return german ? (h === 1 ? 'der letzten Stunde' : `der letzten ${h} Stunden`) : (h === 1 ? 'last hour' : `last ${h} hours`)
+  }
+
+  // a bar of `halves` half cells: full blocks, and a left half block at the end
+  const bar = halves => '█'.repeat(halves >> 1) + (halves & 1 ? '▌' : '')
+
+  function page(stats, stale) {
+    const title = german ? ' FLUCHSTATISTIK' : ' SWEAR WORDS'
+    const head = '{red}{nbg}{dh}{yellow}' + title
+    const lines = [head, head,
+      '{cyan}' + TTX.fit(TTX.esc(german ? ` Top-Flüche ${span()}` : ` Top swear words, ${span()}`), 39),
+      '']
+    const { words, total } = stats
+    if (!words.length) {
+      lines.push('', '{white}' + TTX.esc(german ? ' Keine Flüche in diesem Zeitraum.' : ` No swear words in the ${span()}.`))
+      lines.push('{white}' + TTX.esc(german ? ' Alle waren artig.' : ' Everybody behaved.'))
+    }
+    const digits = Math.max(1, ...words.map(w => String(w.count).length))
+    // cells: colour, rank (2), colour, word, mosaic colour, bar, colour, count
+    const barCells = 40 - (1 + 2 + 1 + WORD + 1 + 1 + digits)
+    const max = Math.max(1, ...words.map(w => w.count))
+    words.forEach((w, i) => {
+      const rank = i + 1
+      const halves = Math.max(1, Math.round(w.count / max * barCells * 2))
+      const b = bar(halves)
+      lines[FIRST - 1 + i] = `{white}${String(rank).padStart(2)}{yellow}${TTX.fit(TTX.esc(w.word), WORD)}`
+        + `{${tier(rank)}}${b}${' '.repeat(barCells - Array.from(b).length)}{white}${String(w.count).padStart(digits)}`
+    })
+    while (lines.length < LAST) lines.push('')
+    const foot = german ? ` Gesamt: ${total} Flüche` : ` Total: ${total} swear words`
+    lines[LAST] = '{blue}{nbg}{white}' + TTX.fit(TTX.esc(foot), stale ? 27 : 37) + (stale ? '{red}{flash}OFFLINE ' : '')
+    return [TTX.rows(lines)]
+  }
+
+  // ── Main ────────────────────────────────────────────────────────
+
+  let stats = null
+  async function load() {
+    try {
+      stats = await loadStats()
+      screen.show(page(stats, false))
+    } catch (err) {
+      console.error('teletext swear words:', err)
+      if (stats) screen.show(page(stats, true))
+      else screen.show(TTX.errorPage(german ? 'KEINE VERBINDUNG' : 'NO CONNECTION',
+        ['d3 verbal-morality-violation', String(err.message || err)]))
+    }
+  }
+
+  await load()
+  setInterval(load, P.every)
+})()
+</script>
+</body>
+</html>
